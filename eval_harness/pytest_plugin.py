@@ -43,6 +43,7 @@ breaking those integrations.
 
 from __future__ import annotations
 
+import difflib
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -57,9 +58,10 @@ def pytest_configure(config: pytest.Config) -> None:
     """Register the `eval` marker so users don't see PytestUnknownMarkWarning."""
     config.addinivalue_line(
         "markers",
-        "eval(suite, dataset, answer_source, judge_backend, threshold=0.6, "
+        "eval(*, suite, dataset, answer_source, judge_backend, threshold=0.6, "
         "rubric=None): run the marked test as one item per dataset row, "
-        "scored by the judge_backend against the rubric, asserting score >= threshold.",
+        "scored by the judge_backend against the rubric, asserting score >= threshold. "
+        "Keyword arguments only; any other argument is a collection error.",
     )
 
 
@@ -75,14 +77,46 @@ class _EvalSpec:
     rubric: str
 
 
+_REQUIRED_KWARGS = ("suite", "dataset", "answer_source", "judge_backend")
+_OPTIONAL_KWARGS = ("threshold", "rubric")
+_ACCEPTED_KWARGS = _REQUIRED_KWARGS + _OPTIONAL_KWARGS
+_ACCEPTED_KWARGS_TEXT = (
+    "Required: suite, dataset, answer_source, judge_backend. "
+    "Optional: threshold (default 0.6), rubric (default FAITHFULNESS_RUBRIC)."
+)
+
+
 def _read_marker(mark: pytest.Mark) -> _EvalSpec:
     kw = dict(mark.kwargs)
-    missing = [k for k in ("suite", "dataset", "answer_source", "judge_backend") if k not in kw]
+    # Refuse anything the marker does not read (#462). Every name below was
+    # looked up by key and the rest of `mark.kwargs`, and all of `mark.args`,
+    # were never examined, so `treshold=0.9` or `threshold_drop=0.9` (the CLI's
+    # flag name) collected cleanly and gated every row at the default 0.6: the
+    # test author believed they had a stricter gate than the one that ran.
+    # Both checks come before the missing-kwarg check so that a misspelt
+    # *required* kwarg (`datset=`) is named as the typo it is, not only
+    # reported as an absence.
+    if mark.args:
+        raise ValueError(
+            f"@pytest.mark.eval takes keyword arguments only; got {len(mark.args)} "
+            f"positional argument(s): {list(mark.args)!r}. " + _ACCEPTED_KWARGS_TEXT
+        )
+    unknown = sorted(set(kw) - set(_ACCEPTED_KWARGS))
+    if unknown:
+        hints = []
+        for name in unknown:
+            close = difflib.get_close_matches(name, _ACCEPTED_KWARGS, n=1)
+            if close:
+                hints.append(f"{name!r} (did you mean {close[0]!r}?)")
+            else:
+                hints.append(repr(name))
+        raise ValueError(
+            f"@pytest.mark.eval got unknown kwarg(s): {', '.join(hints)}. " + _ACCEPTED_KWARGS_TEXT
+        )
+    missing = [k for k in _REQUIRED_KWARGS if k not in kw]
     if missing:
         raise ValueError(
-            f"@pytest.mark.eval is missing required kwargs: {missing}. "
-            "Required: suite, dataset, answer_source, judge_backend. "
-            "Optional: threshold (default 0.6), rubric (default FAITHFULNESS_RUBRIC)."
+            f"@pytest.mark.eval is missing required kwargs: {missing}. " + _ACCEPTED_KWARGS_TEXT
         )
     # Rubric is optional: an *absent* rubric defaults to FAITHFULNESS_RUBRIC.
     # But an explicitly-provided empty/whitespace rubric is a mistake, not a

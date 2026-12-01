@@ -427,6 +427,13 @@ def test_faithfulness_eval(eval_row, judge_score):
     pass
 ```
 
+The marker takes keyword arguments only: `suite`, `dataset`,
+`answer_source` and `judge_backend` are required, `threshold` (default
+0.6) and `rubric` are optional. A positional argument or any other
+keyword, such as a misspelt `treshold=0.9`, stops collection with an
+error that names it, instead of running the test at the default
+threshold (#462).
+
 The plugin parametrizes via `pytest_generate_tests`, so `pytest -k`,
 `--collect-only`, and pytest-xdist all work unchanged.
 

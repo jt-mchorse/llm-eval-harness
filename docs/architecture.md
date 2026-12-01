@@ -448,8 +448,12 @@ it.
 
 ## Layer 5 — Pytest plugin (#5)
 
-`pytest_plugin.py` registers `@pytest.mark.eval(dataset=..., judge=...,
-threshold=...)`. The plugin parametrizes a single test function once
+`pytest_plugin.py` registers `@pytest.mark.eval(suite=..., dataset=...,
+answer_source=..., judge_backend=..., threshold=..., rubric=...)`. Those six
+keyword arguments are the whole marker: a positional argument or any other
+keyword is a `ValueError` at collection, naming the argument and the accepted
+ones, because a misspelt `treshold=0.9` used to be dropped and the test gated
+at the default 0.6 (#462). The plugin parametrizes a single test function once
 per dataset row via `pytest_generate_tests` (D-012, so `pytest -k` and
 `pytest --collect-only` keep working alongside `pytest-xdist`); the
 threshold assertion fires in the call phase (D-013), not the
