@@ -4063,3 +4063,18 @@ writable before it starts. The pre-flight check that `run` and `calibrate`
 do before calling the judge now asks the same question, so a read-only
 output is refused before any judge call is paid for. New files and writable
 files behave as before. PR #459.
+
+## 2026-12-01 — `--out /dev/null` works, and a named pipe stays a pipe (#461)
+
+Every write goes through a helper that writes a temporary file beside the
+target and renames it over the target. That is the wrong thing to do when
+the target is not an ordinary file. `--out /dev/null`, the usual way to say
+"run it and throw the file away", failed because no temporary file can be
+created in `/dev`. A named pipe given to `--out` was replaced by an ordinary
+file, so the program reading the pipe waited forever. The helper now writes
+directly into a target that already exists and is neither an ordinary file
+nor a directory, as a plain file write does. The pre-flight check that `run`
+and `calibrate` do before calling the judge gives the same answer, from the
+target's own write permission, without opening it. Ordinary files, new
+files, read-only files and directories behave as before. Not checked: running
+as root on Linux, and a Unix socket as the target. PR #464.
