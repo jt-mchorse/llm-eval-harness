@@ -4847,3 +4847,24 @@ context_for_next_session:
   - "ONLY_ONE_RENAME_WRITER_IN_THE_PACKAGE_no_atomic_write_bytes_or_many_check_writable_callers_each_write_one_file_db_covered_by_check_db_281"
 followups: []
 ---
+
+---
+session: 2026-12-01T08:26Z
+issue: 461
+branch: session/2026-11-30-0826-issue-461
+focus: ATOMIC_WRITE_TEXT_REFUSED_DEV_NULL_AND_RENAMED_OVER_A_FIFO_NOW_A_DEVICE_OR_FIFO_TARGET_IS_WRITTEN_STRAIGHT_THROUGH_AND_CHECK_WRITABLE_AGREES
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 26
+  suite: "3604 passed 28 skipped (after commit; 3.12 venv with --cov and 3.11 venv, pip install -e .[dev]); ruff check + format + mypy clean"
+decisions_made: []
+measured: "origin/main 2852e06 (macOS, non-root): atomic_write_text('/dev/null','x') and check_writable('/dev/null') -> PermissionError(1, 'Operation not permitted'); validate --out /dev/null -> exit 2 naming '/dev/.null.<hex>.tmp'; mkfifo ff + atomic_write_text -> ff a 5-byte regular file. After: /dev/null and a symlink to it written through, still a char device; validate --out, run --out, drift --output on /dev/null exit 0; a FIFO reader receives the exact bytes and the path is still a FIFO. Revert io_utils: 12 of 26 red, 14 green controls (3 write_text parity, regular/missing/0444/directory arms, 2 unwritable-FIFO arms, no-reader check_writable). PR #464."
+context_for_next_session:
+  - "_is_passthrough_target_RUNS_ON_THE_RESOLVED_TARGET_BEFORE_refuse_unwritable_AND_BEFORE_PARENT_MKDIR_exists_and_not_regular_and_not_directory"
+  - "CHECK_WRITABLE_FOR_A_DEVICE_OR_FIFO_IS_os_access_ONLY_never_opens_the_node_a_FIFO_with_no_reader_would_block_never_touches_the_parent"
+  - "STILL_ONE_RENAME_WRITER_IN_THE_PACKAGE_grep_for_os_replace_mkstemp_NamedTemporaryFile_outside_io_utils_is_empty"
+  - "FIFO_TESTS_RUN_READER_AND_WRITER_ON_DAEMON_THREADS_WITH_JOIN_TIMEOUT_unfixed_code_fails_them_in_10s_each_instead_of_hanging"
+  - "NOT_VERIFIED_root_on_linux_and_a_unix_socket_target_same_rule_no_test"
+followups: []
+---
