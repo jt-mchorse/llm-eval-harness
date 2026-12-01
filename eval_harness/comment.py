@@ -25,7 +25,7 @@ import os
 import re
 from typing import Any
 from urllib import error, request
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 from eval_harness.comparison import (
     render_configured,
@@ -83,6 +83,25 @@ def sticky_marker(suite: str) -> str:
     """
     value = re.sub(r"(?<=-)-", "%2D", quote(suite, safe=""))
     return f"<!-- eval-harness:sticky-comment suite={value} -->"
+
+
+_SUITE_MARKER = re.compile(r"<!-- eval-harness:sticky-comment suite=(\S*) -->")
+
+
+def _body_marker(body: str) -> str | None:
+    """The sticky marker on *body*'s first line, or None if it carries none.
+
+    Only a marker this module writes counts: the bare `STICKY_MARKER`, or
+    exactly what `sticky_marker` returns for some suite (the value must
+    decode and re-encode to itself).
+    """
+    line = body.split("\n", 1)[0]
+    if line == STICKY_MARKER:
+        return line
+    match = _SUITE_MARKER.fullmatch(line)
+    if match is not None and sticky_marker(unquote(match.group(1))) == line:
+        return line
+    return None
 
 
 def render_delta_markdown(report: DeltaReport, *, max_bytes: int | None = None) -> str:
@@ -412,6 +431,9 @@ def find_sticky_comment(
     body that contains `legacy_marker` is returned instead: ``comment``
     passes the bare pre-#455 marker, so the first suite to post after an
     upgrade takes over the PR's old comment rather than orphaning it.
+    `marker` defaults to that bare marker, as it did before #455: there is no
+    body here to read a suite from, so pass `sticky_marker(suite)` to find a
+    comment the renderer writes now. `upsert_sticky_comment` does (#460).
     Pagination caps at 1000 comments so a runaway query doesn't burn rate
     limit; if a real PR has 1000+ comments this query would need
     refinement, but that's not a portfolio-scale concern today.
@@ -482,7 +504,7 @@ def upsert_sticky_comment(
     body: str,
     *,
     token: str | None = None,
-    marker: str = STICKY_MARKER,
+    marker: str | None = None,
     legacy_marker: str | None = None,
     api_base: str = _GITHUB_API,
 ) -> int:
@@ -490,8 +512,22 @@ def upsert_sticky_comment(
 
     Returns the comment id. `legacy_marker` is passed to
     `find_sticky_comment`.
+
+    With no `marker`, the marker is the one on the body's first line, so a
+    `render_delta_markdown` body upserts as is (#460). When that marker names
+    a suite and no `legacy_marker` is given, the bare `STICKY_MARKER` is the
+    legacy marker, as in ``comment``, so a comment posted before #455 is taken
+    over rather than duplicated. A body whose first line is not a sticky
+    marker falls back to `STICKY_MARKER`, the default before #458.
     """
     token = _resolve_token(token)
+    if marker is None:
+        # #458 moved the renderer to `sticky_marker(suite)` and left this
+        # default at the bare marker, which that body does not contain, so the
+        # module docstring's own call raised the ValueError below (#460).
+        marker = _body_marker(body) or STICKY_MARKER
+        if legacy_marker is None and marker != STICKY_MARKER:
+            legacy_marker = STICKY_MARKER
     # Sanity: refuse to upsert a body that's missing the marker — the next
     # upsert wouldn't find this one and the comment would double.
     if marker not in body:

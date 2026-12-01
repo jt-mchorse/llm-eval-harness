@@ -355,6 +355,7 @@ def _check_delta_row_example_id(example_id: Any) -> str:
             "null/non-string example_id renders as a literal 'None' row id in the "
             "posted PR comment"
         )
+    _check_delta_encodable("example_id", example_id)
     return example_id
 
 
@@ -432,6 +433,7 @@ def _check_delta_run_id(label: str, value: Any) -> str:
             f"{label} must be a string when present; got {value!r} — a null value "
             f"crashes the PR-comment renderer's code span with a raw AttributeError"
         )
+    _check_delta_encodable(label, value)
     return value
 
 
@@ -442,7 +444,26 @@ def _check_delta_suite(suite: Any) -> str:
             "suite crashes the markdown renderer's code span with a raw AttributeError "
             "and renders as a literal 'None' suite name in the ascii header"
         )
+    _check_delta_encodable("suite", suite)
     return suite
+
+
+def _check_delta_encodable(label: str, value: str) -> None:
+    # A lone surrogate has no UTF-8 encoding. A delta JSON is hand-editable and
+    # `\ud800` is a legal JSON escape, so `from_json` read one back and
+    # `comment` crashed in `sticky_marker`'s `quote()` (suite) or the size
+    # cap's `.encode` (any rendered string) -- a traceback at exit 1, the code
+    # `eval.yml` reads as a regression (#460). Called from the three string
+    # rules the reader and the constructors share (#266), so `diff_runs` refuses
+    # it too: a run JSON carries the same escape, and the markdown render sits
+    # outside every try block. `status` needs no check: it must be one of
+    # `DELTA_ROW_STATUSES`.
+    bad = find_unencodable(value)
+    if bad is not None:
+        raise ValueError(
+            f"{label} {value!r} contains {ascii(bad[0])} at index {bad[1]}, which is "
+            "not encodable as UTF-8; neither the PR comment nor a terminal can carry it"
+        )
 
 
 def _row_verdict(

@@ -96,11 +96,14 @@ def test_unencodable_render_exits_2_with_one_line(
     assert not out.exists()
 
 
-def test_json_format_still_exits_1_for_the_real_reason(
+def test_json_format_is_refused_like_the_other_two(
     bad_pair: tuple[Path, Path, Path], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """`json.dumps` escapes the surrogate, so this format never had the defect and
-    must not acquire a false one: mean 0.4 vs 0.9 IS a regression."""
+    """Until #460 this format exited 1 here: `json.dumps` escapes the surrogate, so
+    the write succeeded and the regression (mean 0.4 vs 0.9) was reported. But the
+    delta JSON it wrote was one `comment` then crashed on. The delta record now
+    refuses the id whoever builds it (#266's shared rules), so all three formats
+    give the same exit 2 and no delta file exists to feed `comment`."""
     cur, base, tmp_path = bad_pair
     out = tmp_path / "out.json"
     rc = main(
@@ -116,10 +119,11 @@ def test_json_format_still_exits_1_for_the_real_reason(
             str(out),
         ]
     )
-    assert rc == 1
-    assert "::error::" not in capsys.readouterr().err
-    assert out.exists()
-    assert out.read_bytes().isascii()
+    assert rc == 2
+    err = capsys.readouterr().err.strip()
+    assert err.count("::error::") == 1
+    assert "not encodable as UTF-8" in err
+    assert not out.exists()
 
 
 def test_encodable_output_is_untouched(tmp_path: Path) -> None:
