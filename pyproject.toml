@@ -63,7 +63,7 @@ packages = ["eval_harness"]
 testpaths = ["tests"]
 addopts   = "-ra -q"
 markers = [
-  "eval(suite, dataset, answer_source, judge_backend, threshold=0.6, rubric=None): run as one eval item per dataset row (see eval_harness.pytest_plugin).",
+  "eval(*, suite, dataset, answer_source, judge_backend, threshold=0.6, rubric=None): run as one eval item per dataset row (see eval_harness.pytest_plugin).",
 ]
 
 [tool.mypy]

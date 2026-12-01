@@ -4106,3 +4106,21 @@ ended in a traceback. All 18 now exit 2. The price is that `diff-json
 then crashed on, now exits 2 as well, and one existing test that pinned the
 old exit code was rewritten. The PR calls this out for JT to confirm.
 PR #463.
+
+## 2026-12-01 — A misspelt marker argument now stops the run (#462)
+
+The pytest marker `@pytest.mark.eval(...)` looked up the six arguments it
+knows by name and never looked at anything else. A misspelt
+`treshold=0.9`, the CLI's flag name `threshold_drop=0.9`, or arguments
+passed without a name were dropped, and the test ran at the default
+threshold of 0.6. With a judge scoring 0.7, a test its author meant to gate
+at 0.9 passed all 10 rows. The marker now refuses any positional argument
+and any keyword it does not read. The error comes during collection, before
+any judge call, names the argument, suggests the likely spelling, and lists
+the accepted names. The architecture doc described the marker with a
+`judge=` argument that never existed; it now lists the real six.
+
+Not changed: when two eval markers reach one test, the closest one is used
+and the other is ignored. Stacked on one function, the lower decorator
+wins. That may be a mistake worth refusing or ordinary pytest overriding,
+so it is filed as #465 for JT. PR #466.
