@@ -4889,3 +4889,22 @@ context_for_next_session:
   - "456_MATCHING_RULE_UNTOUCHED"
 followups: []
 ---
+
+---
+session: 2026-12-01T08:27Z
+issue: 462
+branch: session/2026-11-30-0825-issue-462
+focus: PYTEST_MARK_EVAL_IGNORED_UNKNOWN_KWARGS_AND_POSITIONAL_ARGS_SO_TRESHOLD_0_9_GATED_AT_THE_DEFAULT_0_6_NOW_A_COLLECTION_ERROR
+phase: shipped
+delta:
+  files_changed: 5
+  tests_added: 22
+  suite: "3577 -> 3600 passed, 28 skipped (after commit; 3.12 venv, pip install -e .[dev]); ruff check + format + mypy clean"
+decisions_made: []
+measured: "origin/main 2852e06, py3.12.12 pytest 9.2.0, judge scoring 0.7 over sample_factuality_v1.jsonl (10 rows): threshold=0.9 10 failed; treshold=0.9, threshold_drop+min_score, two stray positionals each 10 passed. After: each is a collection ValueError, exit 2, no judge call, naming the argument and the accepted kwargs. Revert pytest_plugin.py: 16 of 22 red, 6 green controls. PR #466."
+context_for_next_session:
+  - "_read_marker_ORDER_IS_POSITIONAL_THEN_UNKNOWN_THEN_MISSING_so_a_misspelt_required_kwarg_is_named_as_a_typo"
+  - "NOT_CHANGED_closest_marker_wins_stacked_bottom_decorator_gates_filed_465_and_suite_rubric_are_str_coerced_answer_source_judge_backend_unchecked_until_setup"
+  - "README_MARKER_EXAMPLE_IS_NOW_RUN_BY_A_TEST_with_a_stub_backend_and_architecture_md_marker_kwargs_are_locked_to_the_six_accepted_names"
+followups: ["#465"]
+---
