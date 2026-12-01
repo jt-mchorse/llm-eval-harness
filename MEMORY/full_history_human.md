@@ -4078,3 +4078,31 @@ and `calibrate` do before calling the judge gives the same answer, from the
 target's own write permission, without opening it. Ordinary files, new
 files, read-only files and directories behave as before. Not checked: running
 as root on Linux, and a Unix socket as the target. PR #464.
+
+## 2026-12-01 — The documented upsert call works again, and a stray surrogate is a clean error (#460)
+
+Two problems in the PR-comment path. First, after #458 gave each suite its
+own hidden marker, the library function that posts the comment still looked
+for the old shared marker by default. The call shown in the module's own
+documentation therefore failed with "body is missing the sticky marker" on
+every comment the renderer produces. The function now reads the marker from
+the first line of the comment it is given. It also takes over a comment
+posted before #455, as the command line already did. Passing a marker
+explicitly works as before, and how a marker is matched against existing
+comments (#456) is unchanged.
+
+Second, a delta file can be edited by hand, and a half-formed Unicode
+character (a lone surrogate, written `\ud800` in JSON) in the suite name, a
+run id or an example id made `eval-harness comment` crash with a traceback
+and exit code 1. Exit 1 is the code the workflow reads as "a regression was
+found". It is now refused with a one-line error and exit 2.
+
+This fix is wider than the issue proposed. The issue suggested refusing the
+character only when a delta file is read. The check was put in the rules
+shared by the reader and by the code that builds a delta from two runs,
+because `diff-json` had the same crash: of 18 combinations tried on main, 7
+ended in a traceback. All 18 now exit 2. The price is that `diff-json
+--format json`, which used to exit 1 and write a delta file that `comment`
+then crashed on, now exits 2 as well, and one existing test that pinned the
+old exit code was rewritten. The PR calls this out for JT to confirm.
+PR #463.

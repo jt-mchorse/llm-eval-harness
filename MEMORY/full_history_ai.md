@@ -4868,3 +4868,24 @@ context_for_next_session:
   - "NOT_VERIFIED_root_on_linux_and_a_unix_socket_target_same_rule_no_test"
 followups: []
 ---
+
+---
+session: 2026-12-01T08:26Z
+issue: 460
+branch: session/2026-11-30-0817-issue-460
+focus: UPSERT_STICKY_COMMENT_DEFAULT_MARKER_STILL_THE_BARE_ONE_AFTER_458_SO_THE_DOCSTRING_CALL_RAISED_AND_A_LONE_SURROGATE_IN_A_DELTA_RECORD_CRASHED_COMMENT_AND_DIFF_JSON_AT_EXIT_1
+phase: shipped
+delta:
+  files_changed: 5
+  tests_added: 39
+  suite: "3618 passed 28 skipped (after commit; 3.12.12 venv only, pip install -e .[dev]; 3.11 left to CI); ruff check + format + mypy clean; main measured 3577 passed 28 skipped"
+decisions_made: []
+measured: "origin/main 2852e06: upsert_sticky_comment('o/r', 1, render_delta_markdown(report), token='t') -> ValueError 'body is missing the sticky marker'. comment on the demo delta JSON with a lone surrogate in suite / current_run_id / baseline_run_id / rows[0].example_id, with and without --dry-run -> 8 of 8 UnicodeEncodeError tracebacks at rc 1; after: 8 of 8 rc 2 with one error line naming the field. diff-json on run JSONs with the surrogate in example_id / suite / run_id x json / markdown / ascii x with and without --out, 18 runs on main: 7 tracebacks at rc 1, 5 clean rc 2, 6 rc 1 clean (json format; the 3 with --out each wrote a delta JSON that comment --dry-run then crashed on); after: 18 of 18 rc 2, no file written. Revert comment.py + runner.py with tests kept: 29 of 40 new or rewritten tests red, 11 green controls. PR #463."
+context_for_next_session:
+  - "marker=None_DERIVES_FROM_THE_BODYS_FIRST_LINE_ONLY_IF_IT_IS_THE_BARE_MARKER_OR_ROUND_TRIPS_THROUGH_sticky_marker_ELSE_FALLS_BACK_TO_THE_BARE_MARKER_and_a_derived_suite_marker_sets_legacy_marker_to_the_bare_one_like_the_CLI"
+  - "find_sticky_comment_DEFAULT_MARKER_LEFT_BARE_there_is_no_body_to_read_a_suite_from_docstring_says_so"
+  - "SURROGATE_CHECK_IS_IN_THE_SHARED_DELTA_STRING_RULES_NOT_ONLY_from_json_SO_diff_runs_REFUSES_TOO_this_is_wider_than_the_issues_fix_shape_and_flipped_test_json_format_still_exits_1_for_the_real_reason_to_exit_2_flagged_in_PR_463_for_JT"
+  - "THE_ISSUES_PREMISE_THAT_diff_json_REFUSES_TO_WRITE_A_SURROGATE_WAS_TRUE_ONLY_FOR_markdown_AND_ascii_WITH_out_json_format_escaped_it_and_stdout_crashed"
+  - "456_MATCHING_RULE_UNTOUCHED"
+followups: []
+---
