@@ -166,9 +166,121 @@ def _read_marker(mark: pytest.Mark) -> _EvalSpec:
     )
 
 
+def _gating_marker(node: pytest.Item) -> pytest.Mark | None:
+    """Return the eval marker that gates `node`, refusing two at one level (#465).
+
+    Every site in this module reads `get_closest_marker("eval")`, which returns
+    one marker and says nothing about any other. Across levels that is the
+    ordinary pytest override and it is kept: a marker on a function replaces
+    one on its class, which replaces one on its module. Within one level it has
+    no such reading. Two decorators stacked on one function resolved to the
+    bottom one, so a `threshold=0.9` written above a `threshold=0.1` never
+    gated; a list in `pytestmark` resolved to its first entry; and a marked
+    class inheriting from a marked base class resolved to the *base's* marker,
+    because pytest attaches the markers of every class in the MRO to the one
+    class node, base first. In each case the author wrote a gate that did not
+    run.
+
+    "Level" is therefore the node pytest says owns the marker, which is what
+    `iter_markers_with_node` yields, closest node first. Only the closest
+    level that has an eval marker is examined: it is the one that decides this
+    test's gate, and a doubled marker on a farther level is overridden whole,
+    exactly as a single one would be.
+
+    Called from `pytest_generate_tests`, so the refusal arrives at collection
+    like the argument checks in `_read_marker` (#462): no item is created and
+    the judge is never called.
+    """
+    owner: Any = None
+    marks: list[pytest.Mark] = []
+    for mark_node, mark in node.iter_markers_with_node("eval"):
+        if owner is None:
+            owner = mark_node
+        elif mark_node is not owner:
+            break
+        marks.append(mark)
+    if not marks:
+        return None
+    if len(marks) > 1:
+        raise ValueError(_same_level_message(node, owner, marks))
+    return marks[0]
+
+
+def _same_level_message(node: pytest.Item, owner: Any, marks: list[pytest.Mark]) -> str:
+    return (
+        f"@pytest.mark.eval is applied {len(marks)} times at one level, on "
+        f"{_describe_level(owner, marks)}, and only one of them can gate {node.nodeid}. "
+        f"{_describe_differences(marks)} "
+        "Until now only the first-listed marker's values were used; the rest were ignored. "
+        "Keep one eval marker per function, per class (its base classes included) "
+        "and per module; a marker on a function still overrides one on its class, "
+        "and a class's overrides its module's."
+    )
+
+
+def _describe_level(owner: Any, marks: list[pytest.Mark]) -> str:
+    if isinstance(owner, pytest.Function):
+        return f"function {owner.name}"
+    if isinstance(owner, pytest.Class):
+        # pytest flattens the MRO's markers onto the class node, so name the
+        # classes they were written on (base first) when that is not just
+        # this class.
+        wanted = {id(mark) for mark in marks}
+        sources = []
+        for klass in reversed(owner.obj.__mro__):
+            own = klass.__dict__.get("pytestmark", [])
+            own = own if isinstance(own, list) else [own]
+            if any(id(getattr(entry, "mark", entry)) in wanted for entry in own):
+                sources.append(klass.__name__)
+        if sources and sources != [owner.obj.__name__]:
+            return (
+                f"class {owner.name} (a base class's marker counts as the class's own; "
+                f"these come from {', '.join(sources)})"
+            )
+        return f"class {owner.name}"
+    if isinstance(owner, pytest.Module):
+        return f"module {owner.nodeid}"
+    return f"{type(owner).__name__} {owner.nodeid}"
+
+
+def _describe_differences(marks: list[pytest.Mark]) -> str:
+    """Name each kwarg whose value is not the same on every marker, in pytest's order."""
+
+    def same(a: Any, b: Any) -> bool:
+        if a is b:
+            return True
+        try:
+            return bool(a == b)
+        except Exception:
+            return False
+
+    def show(mark: pytest.Mark, name: str) -> str:
+        if name not in mark.kwargs:
+            return f"{name} not given"
+        text = repr(mark.kwargs[name])
+        return f"{name}={text if len(text) <= 60 else text[:57] + '...'}"
+
+    absent = object()
+    names: list[str] = []
+    for mark in marks:
+        names.extend(name for name in mark.kwargs if name not in names)
+    differing = [
+        " vs ".join(show(mark, name) for mark in marks)
+        for name in names
+        if not all(
+            same(mark.kwargs.get(name, absent), marks[0].kwargs.get(name, absent)) for mark in marks
+        )
+    ]
+    if any(mark.args != marks[0].args for mark in marks):
+        differing.append(" vs ".join(f"positional {list(mark.args)!r}" for mark in marks))
+    if not differing:
+        return "Their arguments are identical."
+    return "They differ in: " + "; ".join(differing) + "."
+
+
 def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     """If a test has `@pytest.mark.eval(...)`, parametrize it with one row per dataset entry."""
-    marker = metafunc.definition.get_closest_marker("eval")
+    marker = _gating_marker(metafunc.definition)
     if marker is None:
         return
     spec = _read_marker(marker)
