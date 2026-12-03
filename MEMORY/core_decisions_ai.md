@@ -421,3 +421,15 @@
   reversibility: cheap
   related_issues: ["#289", "#283"]
   superseded_by: null
+
+- id: D-035
+  date: 2026-12-02
+  decision: TWO_pytest_mark_eval_MARKERS_AT_ONE_LEVEL_ARE_A_COLLECTION_ERROR_AND_THE_OVERRIDE_ACROSS_LEVELS_FUNCTION_OVER_CLASS_OVER_MODULE_IS_KEPT
+  rationale: closest_marker_wins_is_ordinary_pytest_overriding_across_levels_but_two_markers_on_the_same_node_have_no_such_reading_and_one_was_dropped_silently_so_a_threshold_0_9_stacked_above_a_threshold_0_1_never_gated
+  level_means: "the node pytest reports as the marker's owner (iter_markers_with_node); a marked class inheriting from a marked base class is one level because pytest attaches every MRO class's markers to the one class node, and there the base's marker was the one used"
+  only_the_closest_level_is_examined: "a doubled marker on a farther level is overridden whole by a closer single marker, as one marker would be, so it still collects"
+  alternatives_rejected: ["refuse_any_second_eval_marker_on_a_node_REJECTED_it_removes_the_per_test_threshold_override_over_a_class_or_module_marker", "keep_the_behaviour_and_only_document_it_REJECTED_a_gate_the_author_wrote_would_still_not_run"]
+  measured: "origin/main 6e2bc5a, py3.12.12 pytest 9.2.0, judge scoring 0.7 over 10 rows: 0.9 stacked above 0.1 on a function 10 passed; class pytestmark [0.92, 0.12] 10 failed; base 0.9 with subclass 0.1 10 failed. After: each is one collection ValueError, exit 2, no judge call. Revert probe 17 of 24 red, 7 green controls. PR #468."
+  reversibility: cheap
+  related_issues: ["#465", "#462", "#467"]
+  superseded_by: null

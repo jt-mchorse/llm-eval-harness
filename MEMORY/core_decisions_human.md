@@ -1189,3 +1189,16 @@ Found by widening the #262 sibling sweep: `RunResult.n_rows` beside `rows` looke
 **Reversibility:** Cheap.
 
 **Related issues:** #289, #283
+
+## D-035 — Two eval markers at one level are refused (2026-12-02)
+**Decision:** When the closest level that carries a `@pytest.mark.eval` marker (the function, else its class, else its module) carries more than one, collection fails with a `ValueError`. A marker on a closer level still overrides one on a farther level.
+
+**Why:** A function marker overriding a class or module marker is ordinary pytest behaviour and a reasonable way to give one test its own threshold. Two eval markers on the same node have no such reading, and the plugin used one and ignored the other without a word. Stacked on one function, the bottom decorator gated, so a `threshold=0.9` written above a `threshold=0.1` never ran. A "level" is the node pytest reports as the marker's owner, so a marked class that inherits from a marked base class counts as one level too; there the base's marker was the one used.
+
+**Alternatives considered:**
+- Refuse any second eval marker reaching a test — rejected because it removes the per-test override of a class or module marker.
+- Keep the behaviour and document it — rejected because a gate the author wrote would still not run.
+
+**Reversibility:** Cheap.
+
+**Related issues:** #465, #462, #467
