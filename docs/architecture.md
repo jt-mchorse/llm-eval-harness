@@ -474,7 +474,7 @@ declaration. The plugin now widens the item's fixture closure before
 parametrizing, so the closure — not the signature — is what the marker
 depends on, and pytest still passes a body only the arguments it names.
 
-One eval marker per level (#465). The plugin reads the closest eval marker,
+One eval marker per level (#465, D-035). The plugin reads the closest eval marker,
 so a marker on a function overrides one on its class, and a class's overrides
 one in its module's `pytestmark`; that is ordinary pytest behaviour and is
 kept. Two markers on the *same* level have no such reading, and one of them
