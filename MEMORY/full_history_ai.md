@@ -4908,3 +4908,23 @@ context_for_next_session:
   - "README_MARKER_EXAMPLE_IS_NOW_RUN_BY_A_TEST_with_a_stub_backend_and_architecture_md_marker_kwargs_are_locked_to_the_six_accepted_names"
 followups: ["#465"]
 ---
+
+---
+session: 2026-12-02T08:18Z
+issue: 465
+branch: session/2026-12-02-0818-issue-465
+focus: TWO_PYTEST_MARK_EVAL_MARKERS_AT_ONE_LEVEL_USED_ONE_AND_DROPPED_THE_OTHER_SO_A_STACKED_THRESHOLD_NEVER_GATED_NOW_A_COLLECTION_ERROR
+phase: shipped
+delta:
+  files_changed: 4
+  tests_added: 24
+  suite: "3668 -> 3693 passed, 28 skipped (py3.12.12 and 3.11.14); ruff check + format + mypy clean"
+decisions_made: ["D-035"]
+measured: "origin/main 6e2bc5a, pytest 9.2.0, judge scoring 0.7 over 10 rows: 0.9 above 0.1 on a function 10 passed, swapped 10 failed; class pytestmark [0.92, 0.12] 10 failed; module pytestmark [0.11, 0.12] 10 passed; base 0.9 + subclass 0.1 10 failed. After: each one collection ValueError, exit 2, no judge call. Revert probe 17 of 24 red, 7 green controls. PR #468."
+context_for_next_session:
+  - "LEVEL_IS_THE_OWNER_NODE_FROM_iter_markers_with_node_a_marked_subclass_of_a_marked_base_is_ONE_level_and_is_refused"
+  - "ONLY_THE_CLOSEST_LEVEL_IS_EXAMINED_a_doubled_farther_level_still_collects"
+  - "NOT_DONE_pytest_param_marks_eval_is_invisible_to_pytest_generate_tests_and_the_functions_marker_gates"
+  - "MEMORY_AND_D_035_WERE_WRITTEN_BY_THE_2026_12_03_SESSION_the_12_02_run_ended_before_its_memory_commit"
+followups: ["#467"]
+---

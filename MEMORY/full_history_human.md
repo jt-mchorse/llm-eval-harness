@@ -4124,3 +4124,16 @@ Not changed: when two eval markers reach one test, the closest one is used
 and the other is ignored. Stacked on one function, the lower decorator
 wins. That may be a mistake worth refusing or ordinary pytest overriding,
 so it is filed as #465 for JT. PR #466.
+
+## 2026-12-02 — Issue #465: two eval markers at one level
+**Duration:** ~40 min · **Branch:** session/2026-12-02-0818-issue-465
+
+- When two `@pytest.mark.eval` markers reached one test at the same level, the plugin used one and ignored the other. Stacked on a function, the bottom decorator gated, so a `threshold=0.9` written above a `threshold=0.1` passed all 10 rows with a judge scoring 0.7. That is now a collection error naming the test, the level and the arguments that differ.
+- A marker on a function still overrides one on its class, and a class's overrides its module's. A marked class inheriting from a marked base class is refused, because pytest puts both markers on the one class node and the base's was the one used.
+- Recorded as D-035. This memory entry was written on 2026-12-03; the 12-02 run ended before its memory commit.
+
+**Why this work, this session:** it was the follow-up #462 left open, and a gate that does not run is the failure this plugin exists to prevent.
+
+**Open questions / blockers:** none.
+
+**Next session:** #467 (unchecked `suite`, `rubric`, `answer_source`, `judge_backend` values).

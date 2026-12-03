@@ -97,7 +97,7 @@ pretending to be a multi-rater gold standard.
 ## Architecture
 
 See [`docs/architecture.md`](docs/architecture.md) for the integrated flow,
-per-layer detail, and the design decisions behind each one (D-002…D-034).
+per-layer detail, and the design decisions behind each one (D-002…D-035).
 The shape:
 
 ```mermaid
@@ -433,6 +433,17 @@ The marker takes keyword arguments only: `suite`, `dataset`,
 keyword, such as a misspelt `treshold=0.9`, stops collection with an
 error that names it, instead of running the test at the default
 threshold (#462).
+
+One eval marker per level. A marker on a function overrides one on its
+class, and a class's marker overrides one in its module's `pytestmark`,
+as with any pytest marker. Two eval markers at the same level have no
+such reading, so they stop collection with an error that names the test
+and the arguments the markers disagree on: two decorators stacked on one
+function or one class, two entries in one `pytestmark` list, or a marked
+class that inherits from a marked base class (pytest attaches both to
+the subclass). Before this check one of the two was used and the other
+was ignored, so a `threshold=0.9` stacked above a `threshold=0.1` never
+gated (#465).
 
 The plugin parametrizes via `pytest_generate_tests`, so `pytest -k`,
 `--collect-only`, and pytest-xdist all work unchanged.

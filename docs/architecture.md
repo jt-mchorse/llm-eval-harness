@@ -474,6 +474,22 @@ declaration. The plugin now widens the item's fixture closure before
 parametrizing, so the closure — not the signature — is what the marker
 depends on, and pytest still passes a body only the arguments it names.
 
+One eval marker per level (#465, D-035). The plugin reads the closest eval marker,
+so a marker on a function overrides one on its class, and a class's overrides
+one in its module's `pytestmark`; that is ordinary pytest behaviour and is
+kept. Two markers on the *same* level have no such reading, and one of them
+used to be dropped without a word: stacked on one function the bottom
+decorator gated, so a `threshold=0.9` written above a `threshold=0.1` never
+ran. "Level" is the node pytest reports as the marker's owner
+(`iter_markers_with_node`), which makes a marked class that inherits from a
+marked base class one level too, because pytest attaches the markers of every
+class in the MRO to the one class node, and there the base's marker was the
+one used. When the closest level that has an eval marker has more than one,
+`pytest_generate_tests` raises a `ValueError` naming the test, the level and
+each argument the markers disagree on. Only that closest level is examined: a
+doubled marker on a farther level is overridden whole, as a single one would
+be.
+
 ## Layer 6 — Sticky comment + GitHub Action (#6)
 
 ```mermaid
