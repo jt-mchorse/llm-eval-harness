@@ -4928,3 +4928,23 @@ context_for_next_session:
   - "MEMORY_AND_D_035_WERE_WRITTEN_BY_THE_2026_12_03_SESSION_the_12_02_run_ended_before_its_memory_commit"
 followups: ["#467"]
 ---
+
+---
+session: 2026-12-03T08:29Z
+issue: 467
+branch: session/2026-12-03-0820-issue-467
+focus: PYTEST_MARK_EVAL_VALUES_WERE_UNCHECKED_suite_None_AND_rubric_123_WENT_THROUGH_str_AND_PASSED_judge_backend_None_FAILED_ONCE_PER_ROW_IN_SETUP_NOW_ONE_COLLECTION_ERROR
+phase: shipped
+delta:
+  files_changed: 4
+  tests_added: 58
+  suite: "3752 passed, 28 skipped (py3.12.12); ruff check + format + mypy clean"
+decisions_made: []
+measured: "origin/main 973d09c, pytest 9.2.0, judge scoring 0.7 over 10 rows: suite=None 10 passed; rubric=7 10 passed with the judge given 'RUBRIC: 7'; answer_source=object() and judge_backend=None 10 setup errors each; dataset=None a collection FileNotFoundError naming None. After: 32 of the 35 cells (5 kwargs x 7 wrong-typed values) are a collection ValueError from the marker, 3 accepted (suite '' and '   ', rubric None). Revert probe 39 of 58 red, 19 green controls. PR #470."
+context_for_next_session:
+  - "NARROWEST_REFUSAL_only_values_that_failed_or_were_silently_replaced_an_EMPTY_suite_STRING_STILL_COLLECTS_the_plugin_never_reads_the_suite_name"
+  - "answer_source_AND_judge_backend_ARE_CHECKED_FOR_A_CALLABLE_ATTRIBUTE_ONLY_a_Mock_or_a_class_with_a_classmethod_answer_still_works"
+  - "NOT_DONE_a_class_passed_without_parentheses_answer_source_DatasetEchoSource_still_fails_once_per_row_in_setup"
+  - "pathlib_Path_dataset_KEPT_bytes_dataset_refused"
+followups: []
+---
