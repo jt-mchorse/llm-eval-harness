@@ -434,6 +434,16 @@ keyword, such as a misspelt `treshold=0.9`, stops collection with an
 error that names it, instead of running the test at the default
 threshold (#462).
 
+The values are checked at collection too (#467). `suite` must be a
+string; `dataset` a non-empty string or a `pathlib.Path`; `rubric` a
+string when given (leave it out, or pass `None`, for the default);
+`answer_source` any object with a callable `answer(example)`;
+`judge_backend` any object with a callable `complete(system, user)`.
+Anything else, such as `judge_backend=None` or `rubric=123`, is one
+collection error naming the argument and the value, before any judge
+call, instead of one setup error per dataset row or a run scored against
+the rubric text `"123"`.
+
 One eval marker per level. A marker on a function overrides one on its
 class, and a class's marker overrides one in its module's `pytestmark`,
 as with any pytest marker. Two eval markers at the same level have no

@@ -453,7 +453,15 @@ answer_source=..., judge_backend=..., threshold=..., rubric=...)`. Those six
 keyword arguments are the whole marker: a positional argument or any other
 keyword is a `ValueError` at collection, naming the argument and the accepted
 ones, because a misspelt `treshold=0.9` used to be dropped and the test gated
-at the default 0.6 (#462). The plugin parametrizes a single test function once
+at the default 0.6 (#462). Their values are checked in the same place (#467):
+`suite` a `str`, `dataset` a non-empty `str` or an `os.PathLike`, `rubric` a
+`str` when given, `answer_source` an object with a callable `answer` and
+`judge_backend` one with a callable `complete`. Before that, `suite=None` and
+`rubric=123` went through `str()` and the rows ran (the judge was given the
+rubric text "123"), and `judge_backend=None` collected every row and failed
+each one in setup. Only values that failed or were silently replaced are
+refused: an empty `suite` string and any duck-typed source or backend still
+collect. The plugin parametrizes a single test function once
 per dataset row via `pytest_generate_tests` (D-012, so `pytest -k` and
 `pytest --collect-only` keep working alongside `pytest-xdist`); the
 threshold assertion fires in the call phase (D-013), not the
