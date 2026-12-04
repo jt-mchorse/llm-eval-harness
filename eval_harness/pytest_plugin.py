@@ -44,6 +44,7 @@ breaking those integrations.
 from __future__ import annotations
 
 import difflib
+import os
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -86,6 +87,65 @@ _ACCEPTED_KWARGS_TEXT = (
 )
 
 
+def _show(value: Any) -> str:
+    """`repr` of a refused marker value with its type, shortened to fit one line."""
+    text = repr(value)
+    if len(text) > 60:
+        text = text[:57] + "..."
+    return f"{text} ({type(value).__name__})"
+
+
+# The four value checks below (#467) sit beside the name checks of #462 for the
+# same reason: the marker is read at collection, so a value it cannot use
+# should stop collection once, naming the kwarg, with no judge call. Before
+# them `suite` and `dataset` went through `str()`, and `answer_source` and
+# `judge_backend` were not looked at until the first row's setup, so
+# `judge_backend=None` collected every row and then reported one
+# `AttributeError: 'NoneType' object has no attribute 'complete'` per row.
+#
+# Each refuses only what fails or is silently replaced today. In particular a
+# `pathlib.Path` dataset, and any object that has the one method the plugin
+# calls (a stub, a mock, a class whose method is a classmethod), keep working.
+
+
+def _checked_suite(value: Any) -> str:
+    # `str(None)` named the suite "None". Empty and whitespace-only strings are
+    # left alone: the plugin never reads the name, so they change no gate, and
+    # `runner._check_delta_suite` draws the same line (a string, any string).
+    if not isinstance(value, str):
+        raise ValueError(
+            f"@pytest.mark.eval suite must be a string naming the suite; got {_show(value)}."
+        )
+    return value
+
+
+def _checked_dataset(value: Any) -> str:
+    # `str()` turned `None` into the path "None" and `""` into the current
+    # directory, so the refusal was a `FileNotFoundError: None` or an
+    # `IsADirectoryError: '.'` that names neither the marker nor the kwarg.
+    # A `pathlib.Path` (any `os.PathLike`) is a documented way to spell a path
+    # in the rest of the package (`load_jsonl(path: str | Path)`) and stays.
+    if isinstance(value, (str, os.PathLike)):
+        text = str(value)
+        if text.strip():
+            return text
+    raise ValueError(
+        "@pytest.mark.eval dataset must be the path of a JSONL dataset, as a non-empty "
+        f"string or a pathlib.Path; got {_show(value)}."
+    )
+
+
+def _check_has_method(kwarg: str, value: Any, method: str, signature: str) -> None:
+    # Only the presence of a callable attribute is checked, not its signature:
+    # that is the whole of what `runner.AnswerSource` and `judge.Backend`
+    # (both Protocols) ask for, and a stub or a `Mock` satisfies it.
+    if not callable(getattr(value, method, None)):
+        raise ValueError(
+            f"@pytest.mark.eval {kwarg} must be an object with a callable "
+            f"`{signature}` method; got {_show(value)}, which has no callable `{method}`."
+        )
+
+
 def _read_marker(mark: pytest.Mark) -> _EvalSpec:
     kw = dict(mark.kwargs)
     # Refuse anything the marker does not read (#462). Every name below was
@@ -118,15 +178,31 @@ def _read_marker(mark: pytest.Mark) -> _EvalSpec:
         raise ValueError(
             f"@pytest.mark.eval is missing required kwargs: {missing}. " + _ACCEPTED_KWARGS_TEXT
         )
+    suite, dataset_path = _checked_suite(kw["suite"]), _checked_dataset(kw["dataset"])
+    _check_has_method("answer_source", kw["answer_source"], "answer", "answer(example) -> str")
+    _check_has_method(
+        "judge_backend", kw["judge_backend"], "complete", "complete(system, user) -> str"
+    )
     # Rubric is optional: an *absent* rubric defaults to FAITHFULNESS_RUBRIC.
     # But an explicitly-provided empty/whitespace rubric is a mistake, not a
     # request for the default — `kw.get("rubric") or DEFAULT` silently swallowed
     # it (#75). Distinguish None (default) from "" (raise).
+    #
+    # A rubric that is not a string at all was passed through `str()` (#467):
+    # `rubric=123` gave the judge the rubric text "123" and `rubric=["be
+    # polite"]` gave it the list's repr, and the rows were scored and gated
+    # against that. Refuse it before the emptiness check.
     raw_rubric = kw.get("rubric")
     if raw_rubric is None:
         rubric = FAITHFULNESS_RUBRIC
     else:
-        rubric = str(raw_rubric)
+        if not isinstance(raw_rubric, str):
+            raise ValueError(
+                "@pytest.mark.eval rubric must be a string of rubric text when provided; "
+                f"got {_show(raw_rubric)}. Omit the kwarg (or pass None) to use the "
+                "default FAITHFULNESS_RUBRIC."
+            )
+        rubric = raw_rubric
         if not rubric.strip():
             raise ValueError(
                 "@pytest.mark.eval rubric must be a non-empty string when provided; "
@@ -157,8 +233,8 @@ def _read_marker(mark: pytest.Mark) -> _EvalSpec:
             f"@pytest.mark.eval threshold must be a finite number in [0, 1]; got {threshold!r}"
         )
     return _EvalSpec(
-        suite=str(kw["suite"]),
-        dataset_path=str(kw["dataset"]),
+        suite=suite,
+        dataset_path=dataset_path,
         answer_source=kw["answer_source"],
         judge_backend=kw["judge_backend"],
         threshold=threshold,

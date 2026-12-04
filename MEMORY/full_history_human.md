@@ -4137,3 +4137,17 @@ so it is filed as #465 for JT. PR #466.
 **Open questions / blockers:** none.
 
 **Next session:** #467 (unchecked `suite`, `rubric`, `answer_source`, `judge_backend` values).
+
+## 2026-12-03 — Issue #467: marker values checked at collection
+**Duration:** ~15 min · **Branch:** session/2026-12-03-0820-issue-467
+
+- `@pytest.mark.eval` checked the names of its arguments but not most of their values. `suite=None` and `rubric=123` were turned into text and all 10 rows passed, with the judge given the rubric "123". `answer_source=object()` and `judge_backend=None` collected all 10 rows and then failed each one in setup with an error about the plugin's internals.
+- Each of these is now one error during collection that names the argument and shows the value, before any judge call. Of the 35 combinations tried (five arguments, seven wrong-typed values), 32 are refused and 3 are accepted: an empty or blank `suite` string, and `rubric=None`, which means the default rubric.
+- Kept working on purpose: a `pathlib.Path` dataset, and any object that has the one method the plugin calls (a stub, a mock).
+- The issue left two questions for JT. Both were answered the narrow way: a `Path` dataset stays, and a `suite` that is not a string is refused while any string, even an empty one, is kept, because the plugin never reads the suite name.
+
+**Why this work, this session:** it was the follow-up #465 left open.
+
+**Open questions / blockers:** whether an empty `suite` string should also be refused. Passing a class instead of an instance (`answer_source=DatasetEchoSource` without parentheses) still fails once per row; not filed.
+
+**Next session:** nothing queued from this issue. PR #470.
