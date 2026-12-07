@@ -227,7 +227,18 @@ def _read_marker(mark: pytest.Mark) -> _EvalSpec:
         raise ValueError(
             f"@pytest.mark.eval threshold must be a finite number in [0, 1]; got {raw_threshold!r}"
         )
-    threshold = float(raw_threshold)
+    # An int too large for a double (`10**400`) is a number, so it passes the
+    # type check above, and `float()` then raised a bare `OverflowError` that
+    # named neither the marker nor the kwarg (#472). `calibration.py`,
+    # `judge.py` and `runner.py` catch it at their threshold checks; this one
+    # did not. Same refusal as every other out-of-range threshold.
+    try:
+        threshold = float(raw_threshold)
+    except OverflowError:
+        raise ValueError(
+            "@pytest.mark.eval threshold must be a finite number in [0, 1]; "
+            f"got {_show(raw_threshold)}, which is too large to be a float"
+        ) from None
     if not 0.0 <= threshold <= 1.0:
         raise ValueError(
             f"@pytest.mark.eval threshold must be a finite number in [0, 1]; got {threshold!r}"
@@ -397,6 +408,65 @@ def pytest_generate_tests(metafunc: pytest.Metafunc) -> None:
     if "eval_row" not in metafunc.fixturenames:
         metafunc.fixturenames.append("eval_row")
     metafunc.parametrize("eval_row", examples, ids=[ex.id for ex in examples], scope="function")
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_pycollect_makeitem(collector: Any, name: str, obj: object):
+    """Refuse an eval marker given through `pytest.param(..., marks=...)` (#471).
+
+    `pytest_generate_tests` reads the marker from the test's definition node,
+    which carries the marks of the function, its class and its module. A mark
+    passed to `pytest.param` is not there: pytest attaches it to each item only
+    when the item is built, after the dataset rows have been generated (D-012).
+    So every collection check in this module skipped such a marker. Beside a
+    marker on the function it was never read at all (a positional argument, a
+    misspelt `treshold=`, `judge_backend=None` and a string threshold on it all
+    collected and the function's marker gated); on its own it produced one
+    unparametrized item that died in setup with `fixture 'eval_row' not found`,
+    because the run-time sites use `get_closest_marker("eval")` on the real
+    item, which does see it.
+
+    The items exist once the built-in implementation of this hook returns, and
+    each one keeps the marks of its own parameter sets apart from the
+    function's in `callspec.marks`, so a parameter-level eval marker can be
+    told from a function-level one without guessing. Raising here is a
+    collection error for the module, like the other refusals: nothing runs and
+    the judge is never called. A `unittest.TestCase` class comes back from the
+    hook as a collector, not as items, and has no `callspec`; it is not
+    examined here.
+    """
+    result = yield
+    made = result if isinstance(result, list) else [result]
+    for item in made:
+        callspec = getattr(item, "callspec", None)
+        if callspec is None:
+            continue
+        if any(mark.name == "eval" for mark in callspec.marks):
+            raise ValueError(_param_marker_message(item))
+    return result
+
+
+def _param_marker_message(item: Any) -> str:
+    # `eval_row` is a parameter only when `pytest_generate_tests` found an eval
+    # marker on the function, class or module and parametrized the rows from it.
+    if "eval_row" in item.callspec.params:
+        consequence = (
+            "A marker there is never read: none of its arguments would be checked, "
+            "and the eval marker on the function, class or module would gate the test instead."
+        )
+    else:
+        consequence = (
+            "A marker there is read too late: the test would be collected without its "
+            "dataset rows and fail in setup with \"fixture 'eval_row' not found\"."
+        )
+    return (
+        f"@pytest.mark.eval cannot be given through pytest.param(..., marks=...); "
+        f"{item.nodeid} carries one on a parameter set. The dataset rows are generated "
+        "from the eval marker on the test function, its class or its module, before "
+        f"parameter marks are attached. {consequence} "
+        "Put the eval marker on the function, class or module; other marks "
+        "(skip, xfail, ...) are still accepted on pytest.param."
+    )
 
 
 @pytest.fixture
