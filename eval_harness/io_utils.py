@@ -32,6 +32,7 @@ import errno
 import json
 import math
 import os
+import re
 import secrets
 import stat
 import sys
@@ -510,11 +511,21 @@ def atomic_write_text(path: str | Path, text: str, encoding: str = "utf-8") -> N
     `_refuse_unwritable_target`.
 
     By kind of existing target: a regular file is replaced by the rename; a
-    read-only one is refused (#457); a directory is refused; anything else
-    (`/dev/null`, a FIFO, a socket) is written straight through with no temp
-    file and no rename (#461), see `_is_passthrough_target`.
+    read-only one is refused (#457); a directory is refused; a unix socket is
+    refused (#469), see `_refuse_socket_target`; anything else (`/dev/null`, a
+    FIFO) is written straight through with no temp file and no rename (#461),
+    see `_is_passthrough_target`.
+
+    A descriptor alias (`/dev/stdout`, `/dev/fd/3`, ...) is decided on the path
+    as given, before any of the above, and written to the descriptor it names
+    (#469): see `_descriptor_alias`.
     """
+    fd = _descriptor_alias(path)
+    if fd is not None:
+        _write_to_descriptor(fd, path, text, encoding)
+        return
     target = _resolve_symlinked_target(Path(path))
+    _refuse_socket_target(target)
     if _is_passthrough_target(target):
         _write_through(target, text, encoding)
         return
@@ -569,8 +580,19 @@ def check_writable(path: str | Path) -> None:
     no temp file, so the answer for it is the target's own write permission
     and not the parent directory's: `/dev/null` passes although `/dev` is not
     writable. Nothing is opened, so a FIFO with no reader does not block here.
+
+    A descriptor alias (#469) is answered by the descriptor's own access mode,
+    the one question the writer asks before it writes to it, and a unix socket
+    is refused by the same call the writer makes. Neither answer was right
+    before: `/dev/stdout` redirected to a file was refused for a temp file in
+    `/dev/fd`, and a socket passed here and failed in the writer.
     """
+    fd = _descriptor_alias(path)
+    if fd is not None:
+        _refuse_unwritable_descriptor(fd, path)
+        return
     target = _resolve_symlinked_target(Path(path))
+    _refuse_socket_target(target)
     if _is_passthrough_target(target):
         if not os.access(target, os.W_OK):
             raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(target))
@@ -632,12 +654,136 @@ def _resolve_symlinked_target(target: Path) -> Path:
     return Path(os.path.realpath(target))
 
 
+# `/dev/stdin`, `/dev/stdout`, `/dev/stderr`, `/dev/fd/N`, `/proc/self/fd/N`,
+# `/proc/thread-self/fd/N` and `/proc/<pid>/fd/N`. Nine digits at most, so the
+# number always fits the C int `os.dup` takes.
+_STD_STREAM_ALIASES = {"/dev/stdin": 0, "/dev/stdout": 1, "/dev/stderr": 2}
+_FD_ALIAS = re.compile(r"/(?:dev|proc/(?P<owner>self|thread-self|[0-9]+))/fd/(?P<fd>[0-9]{1,9})")
+_MAX_ALIAS_HOPS = 40
+
+
+def _descriptor_alias(path: str | Path) -> int | None:
+    """The descriptor number *path* names, or `None` if it is not a descriptor alias (#469).
+
+    `--out /dev/stdout` is how an operator asks for the output on stdout, and
+    what that path IS depends on the platform and on the shell redirection in
+    force. On macOS it is a character device whose `os.stat` reports whatever
+    descriptor 1 is open on: piped it looked like a FIFO and was written
+    through (#461), but with `> o.txt` it looked like a regular file, so the
+    temp file was attempted in `/dev/fd/` and the write failed with `ENOENT`
+    (measured on 6e2bc5a). On Linux it is a symlink into `/proc/self/fd`, which
+    `realpath` resolves to the redirected file itself; renaming a new file over
+    that leaves the shell's descriptor on the old inode, so a `>> log` would
+    lose what the command wrote.
+
+    So the decision is made on the path AS GIVEN, before `realpath` or `stat`
+    can turn it into something else, and it is the same on both platforms. A
+    symlink is followed one hop at a time for the same reason: a link to
+    `/dev/stdout` is an alias as well, and resolving it in one step would skip
+    past the name that says so. A hop containing `..` is not matched, since
+    `/dev/fd/../x` does not mean the same file on both platforms.
+
+    `/proc/<pid>/fd/N` counts only for this process's own pid, the form
+    `realpath` produces on Linux; another process's descriptor cannot be
+    duplicated from here and keeps the ordinary path rules.
+    """
+    current = os.path.abspath(os.fspath(path)) if ".." not in Path(path).parts else None
+    for _ in range(_MAX_ALIAS_HOPS):
+        if current is None:
+            return None
+        if current in _STD_STREAM_ALIASES:
+            return _STD_STREAM_ALIASES[current]
+        match = _FD_ALIAS.fullmatch(current)
+        if match is not None:
+            owner = match.group("owner")
+            if owner is None or not owner.isdigit() or int(owner) == os.getpid():
+                return int(match.group("fd"))
+            return None
+        try:
+            link = os.readlink(current)
+        except OSError:
+            return None
+        if ".." in Path(link).parts:
+            return None
+        current = os.path.normpath(os.path.join(os.path.dirname(current), link))
+    return None
+
+
+def _refuse_unwritable_descriptor(fd: int, path: str | Path) -> None:
+    """Raise `OSError` (`EBADF`) if *fd* is not open, or not open for writing (#469).
+
+    The one check the writer and `check_writable` share for a descriptor
+    alias, so the pre-flight passes exactly the descriptors the writer goes on
+    to write to. The access mode is read from the descriptor's own flags;
+    nothing is opened, so a pipe with no reader does not block. The error is
+    the one `os.write` raises on a read-only descriptor, and it names the path
+    the caller gave.
+    """
+    import fcntl  # POSIX only, like every path `_descriptor_alias` recognises
+
+    try:
+        flags = fcntl.fcntl(fd, fcntl.F_GETFL)
+    except OSError as e:
+        raise OSError(e.errno, os.strerror(e.errno or errno.EBADF), str(path)) from None
+    if flags & os.O_ACCMODE == os.O_RDONLY:
+        raise OSError(errno.EBADF, os.strerror(errno.EBADF), str(path))
+
+
+def _write_to_descriptor(fd: int, path: str | Path, text: str, encoding: str) -> None:
+    """Write *text* to the open descriptor *fd* that *path* is an alias of (#469).
+
+    Written to a duplicate of the descriptor, never by opening the path.
+    Opening `/dev/stdout` for writing means two different things: on macOS it
+    duplicates the descriptor, on Linux it opens the file behind it a second
+    time, truncated and at offset 0, which wipes a log the shell opened with
+    `>>`. A duplicate shares the original's offset and its append flag on both,
+    so the text lands where the shell pointed the descriptor: after what a
+    `>>` log already holds, at the start of a file `>` just truncated, into a
+    pipe or a terminal. Closing the duplicate leaves the original open.
+
+    Python's own buffered `sys.stdout` and `sys.stderr` are flushed first, so
+    anything already printed stays ahead of this text in the stream.
+    """
+    _refuse_unwritable_descriptor(fd, path)
+    for stream in (sys.stdout, sys.stderr):
+        with contextlib.suppress(Exception):
+            stream.flush()
+    with os.fdopen(os.dup(fd), "w", encoding=encoding) as out:
+        out.write(text)
+
+
+def _refuse_socket_target(target: Path) -> None:
+    """Raise `OSError` (`EOPNOTSUPP`) if *target* is a unix socket (#469).
+
+    A socket file cannot be opened for writing: `open()` fails with `ENXIO` on
+    Linux and `EOPNOTSUPP` on macOS. #461 routed it to the write-through arm
+    with devices and FIFOs, where the writer raised that error but
+    `check_writable`, which only asks `os.access`, passed it, so `run --out
+    <socket>` paid for every judge call and then failed to write. Both now
+    call this first and raise one error, the same on both platforms, naming
+    the target. Called on the RESOLVED target, so a symlink to a socket is
+    refused too. A target that cannot be stat'ed is left to the checks that
+    follow, as in `_is_passthrough_target`.
+    """
+    try:
+        st_mode = os.stat(target).st_mode
+    except OSError:
+        return
+    if stat.S_ISSOCK(st_mode):
+        raise OSError(
+            errno.EOPNOTSUPP,
+            "destination is a unix socket, which cannot be opened for writing",
+            str(target),
+        )
+
+
 def _is_passthrough_target(target: Path) -> bool:
     """True if *target* exists and is neither a regular file nor a directory (#461).
 
-    A character device (`/dev/null`), a FIFO, a socket. Temp-file-plus-rename
-    is wrong for all of them: `--out /dev/null` failed with `EPERM` on a temp
-    file in `/dev` the operator never named, and a FIFO was renamed over, so
+    A character device (`/dev/null`) or a FIFO; a socket is refused before
+    this is asked (#469). Temp-file-plus-rename is wrong for both: `--out
+    /dev/null` failed with `EPERM` on a temp file in `/dev` the operator never
+    named, and a FIFO was renamed over, so
     it became a regular file and the process reading the pipe waited forever
     (measured on 2852e06). `Path.write_text`, the call this helper replaced,
     opens such a target and writes into it; atomicity has no meaning for a
