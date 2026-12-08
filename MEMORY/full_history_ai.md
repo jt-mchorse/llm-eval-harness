@@ -4948,3 +4948,44 @@ context_for_next_session:
   - "pathlib_Path_dataset_KEPT_bytes_dataset_refused"
 followups: []
 ---
+
+---
+session: 2026-12-04T08:28Z
+issue: 469
+branch: session/2026-12-03-0820-issue-469
+focus: OUT_DEV_STDOUT_FAILED_WHEN_STDOUT_WAS_REDIRECTED_TO_A_FILE_NOW_A_DESCRIPTOR_ALIAS_IS_WRITTEN_TO_A_DUPLICATE_OF_ITS_DESCRIPTOR_AND_A_UNIX_SOCKET_IS_REFUSED_IN_THE_PRE_FLIGHT
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 54
+  suite: "3807 passed 28 skipped on Python 3.12.12 and 3.11.14, as stated in the PR #473 body; ruff check + format + mypy clean per the same body"
+decisions_made: []
+measured: "From the PR #473 body (macOS, Python 3.12.12): before, '/dev/stdout > o.txt', '/dev/stdout >> log.txt' and '/dev/fd/3 on a file' gave FileNotFoundError errno=2 from both check_writable and atomic_write_text and left the file unchanged; a unix socket passed check_writable and failed atomic_write_text with OSError errno=102. After: the three descriptor cases are ok from both calls (o.txt=b'new\\n', log.txt=b'first\\nnew\\n', fd3.txt=b'new\\n') and the socket is OSError errno=102 from both. Revert probe 45 of 54 red, 9 green controls. PR #473, merged 2026-12-07."
+context_for_next_session:
+  - "THIS_ENTRY_WAS_WRITTEN_ON_2026_12_07_BY_THE_471_SESSION_FROM_THE_MERGED_PR_473_BODY_AND_FILE_LIST_ONLY_the_469_session_was_interrupted_before_its_memory_commit_session_is_the_PRs_createdAt"
+  - "ALIAS_IS_DECIDED_FROM_THE_PATH_AS_GIVEN_BEFORE_realpath_OR_stat_dev_stdin_stdout_stderr_dev_fd_N_proc_self_fd_N_proc_own_pid_fd_N_or_a_symlink_that_reaches_one"
+  - "THE_WRITER_WRITES_TO_A_DUPLICATE_OF_THE_DESCRIPTOR_no_temp_file_no_rename_the_path_is_never_reopened"
+  - "PR_BODY_LISTS_AS_NOT_VERIFIED_LOCALLY_linux_only_via_CI_windows_out_of_scope_tests_skip_on_win32_and_a_descriptor_of_another_process_keeps_the_ordinary_path_rules"
+followups: []
+---
+
+---
+session: 2026-12-07T08:26Z
+issue: 471
+branch: session/2026-12-04-0824-issue-471
+focus: AN_EVAL_MARKER_ON_PYTEST_PARAM_MARKS_WAS_NEVER_READ_AT_COLLECTION_NOW_ONE_COLLECTION_ERROR_AND_THRESHOLD_10_POW_400_GETS_THE_MARKERS_OWN_VALUEERROR_ISSUE_472_SAME_PR
+phase: shipped
+delta:
+  files_changed: 4
+  tests_added: 26
+  suite: "3808 -> 3834 passed, 28 skipped (after commit; py3.12.12 with --cov and a py3.11 venv, pip install -e .[dev]); ruff check + format + mypy clean"
+decisions_made: []
+measured: "origin/main f5fb587, py3.12.12 pytest 9.2.0, stub judge over sample_factuality_v1.jsonl (10 rows): function marker threshold=0.1 plus a param marker with a positional, treshold=0.9, judge_backend=None, threshold='x' -> 10 passed, 10 judge calls; eval marker only on the pytest.param -> 1 setup error, fixture 'eval_row' not found; threshold=10**400 -> bare OverflowError. After: each is one collection ValueError, exit 2, 0 judge calls. Revert pytest_plugin.py with the 26 tests kept: 15 red, 11 green; split #471 11 red of 16 (5 controls), #472 4 red of 10 (6 controls). PR #474."
+context_for_next_session:
+  - "THE_CHECK_IS_A_pytest_pycollect_makeitem_WRAPPER_THAT_READS_item_callspec_marks_which_holds_only_parameter_set_marks_so_a_function_level_marker_is_not_confused_with_one"
+  - "A_MISTAKE_ON_THE_FUNCTIONS_OWN_MARKER_IS_STILL_REPORTED_FIRST_pytest_generate_tests_runs_before_the_items_exist"
+  - "RESUMED_FROM_UNCOMMITTED_WORK_LEFT_BY_THE_2026_12_04_SESSION_code_and_tests_kept_only_the_two_consequence_sentences_of_the_error_message_were_reworded"
+  - "NOT_DONE_a_class_level_eval_marker_on_a_unittest_TestCase_still_ends_in_fixture_eval_row_not_found_reproduced_and_filed_as_475_no_callspec_so_this_check_skips_it"
+  - "NOT_VERIFIED_the_pytest_8_0_floor_both_venvs_resolved_pytest_9_2_0"
+followups: ["#475"]
+---

@@ -463,7 +463,12 @@ each one in setup. Only values that failed or were silently replaced are
 refused: an empty `suite` string and any duck-typed source or backend still
 collect. The plugin parametrizes a single test function once
 per dataset row via `pytest_generate_tests` (D-012, so `pytest -k` and
-`pytest --collect-only` keep working alongside `pytest-xdist`); the
+`pytest --collect-only` keep working alongside `pytest-xdist`). That hook
+reads the marker from the function, its class or its module; a mark given to
+`pytest.param(..., marks=...)` is attached to the items only after the rows
+are generated, so an eval marker supplied that way is refused with a
+`ValueError` from a `pytest_pycollect_makeitem` wrapper once the items exist
+(#471), rather than being ignored or leaving an item with no rows. The
 threshold assertion fires in the call phase (D-013), not the
 collection phase, so failures count as test failures rather than
 test errors — which means the standard pytest output formats (xunit,

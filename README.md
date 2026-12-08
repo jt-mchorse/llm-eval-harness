@@ -455,6 +455,15 @@ the subclass). Before this check one of the two was used and the other
 was ignored, so a `threshold=0.9` stacked above a `threshold=0.1` never
 gated (#465).
 
+The eval marker goes on the test function, its class or its module, not
+on a parameter set. `pytest.param(..., marks=pytest.mark.eval(...))`
+stops collection with an error that names the test: the dataset rows are
+generated before pytest attaches parameter marks, so such a marker was
+either never read, with none of the checks above applied to it, or it
+left the test without rows and failing in setup with `fixture 'eval_row'
+not found` (#471). Other marks on `pytest.param`, such as `skip` and
+`xfail`, work as usual on an eval test.
+
 The plugin parametrizes via `pytest_generate_tests`, so `pytest -k`,
 `--collect-only`, and pytest-xdist all work unchanged.
 

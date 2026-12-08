@@ -4151,3 +4151,29 @@ so it is filed as #465 for JT. PR #466.
 **Open questions / blockers:** whether an empty `suite` string should also be refused. Passing a class instead of an instance (`answer_source=DatasetEchoSource` without parentheses) still fails once per row; not filed.
 
 **Next session:** nothing queued from this issue. PR #470.
+
+## 2026-12-07 — Issues #471 and #472: an eval marker on `pytest.param` is refused
+**Duration:** ~10 min to this entry, resuming uncommitted work from 2026-12-04 · **Branch:** session/2026-12-04-0824-issue-471
+
+- An eval marker written on a parameter set, `pytest.param(..., marks=pytest.mark.eval(...))`, was never read when tests were collected. Next to a marker on the function it was ignored completely: a param marker with four mistakes in it passed all 10 rows with 10 judge calls and nothing reported. On its own it left one test without dataset rows, which failed in setup with `fixture 'eval_row' not found`.
+- Both are now one error during collection that names the test and says the marker belongs on the function, class or module. No judge call is made. Other marks on `pytest.param`, such as `skip` and `xfail`, work as before.
+- #472, same file and same PR: `threshold=10**400` raised a bare `OverflowError`; it now gets the same threshold error as every other unusable value.
+- Suite went from 3808 to 3834 passed (28 skipped) on Python 3.12 and 3.11. With the source change reverted, 15 of the 26 new tests fail and 11 pass as controls.
+- The code and tests were mostly written by the 2026-12-04 session, which was interrupted before committing. This session rebased them, reproduced both issues on current `main`, reworded two sentences of the error message, and ran the probe and gates.
+
+**Why this work, this session:** #465 had noted the param case and set it aside; #471 tracked it.
+
+**Open questions / blockers:** none. Not verified against pytest 8.0, the lowest version the package allows; both environments installed 9.2.0.
+
+**Next session:** #475, a class-level eval marker on a `unittest.TestCase`, which ends in the same setup error for a different reason. PR #474.
+
+## 2026-12-04 — Issue #469: `--out /dev/stdout` with a redirected stdout (entry written 2026-12-07)
+**Branch:** session/2026-12-03-0820-issue-469 · **PR:** #473, merged 2026-12-07
+
+This entry was written by the #471 session on 2026-12-07, because the #469 session was interrupted before its memory commit. Everything here is taken from the merged PR #473 description and file list; nothing was re-measured.
+
+- `--out /dev/stdout` worked when stdout was a pipe and failed when the same command was run with `> o.txt`, leaving `o.txt` empty. `atomic_write_text` and `check_writable` now recognise a path that stands for an open descriptor (`/dev/stdout`, `/dev/fd/N` and similar) and the writer writes to a duplicate of that descriptor, with no temp file and no rename.
+- `check_writable` used to pass a unix socket that the writer then could not open. Both now refuse a socket with one `OSError`.
+- Two files changed: `eval_harness/io_utils.py` and a new test file with 54 tests. The PR reports 45 of the 54 red against the unfixed source, and 3807 passed, 28 skipped on Python 3.12.12 and 3.11.14.
+
+**Open questions / blockers:** the PR lists Linux as verified only by CI, and Windows as out of scope.
