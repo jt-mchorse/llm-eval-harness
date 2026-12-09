@@ -4989,3 +4989,26 @@ context_for_next_session:
   - "NOT_VERIFIED_the_pytest_8_0_floor_both_venvs_resolved_pytest_9_2_0"
 followups: ["#475"]
 ---
+
+---
+session: 2026-12-09T08:24Z
+issue: 475
+branch: session/2026-12-08-0817-issue-475
+focus: AN_EVAL_MARKER_GATING_A_unittest_TestCase_TEST_METHOD_COLLECTED_NO_ROWS_AND_FAILED_IN_SETUP_WITH_fixture_eval_row_not_found_NOW_ONE_COLLECTION_ERROR
+phase: shipped
+delta:
+  files_changed: 3
+  tests_added: 18
+  suite: "3853 passed, 28 skipped after the commit on py3.12.12 (with --cov) and py3.11.14; collected 3863 -> 3881; ruff check + format + mypy clean"
+decisions_made: []
+measured: "origin/main 9dbcdf9, py3.12.12 pytest 9.2.0, stub judge over sample_factuality_v1.jsonl, the issue's class-level marker on a TestCase with one method -> 1 error, exit 1, fixture 'eval_row' not found, 0 judge calls. After: one collection ValueError naming the test and the level of the marker, exit 2, 0 judge calls. Revert pytest_plugin.py with the 18 tests kept: 12 red, 6 green controls. PR #476."
+context_for_next_session:
+  - "THE_CHECK_RUNS_IN_THE_SAME_pytest_pycollect_makeitem_WRAPPER_AS_471_WHEN_THE_TestCase_CLASS_COLLECTOR_IS_BUILT_before_its_methods_are_items_so_method_names_come_from_TestLoader_getTestCaseNames_minus_test_False_with_runTest_as_fallback_the_way_pytests_unittest_collector_lists_them"
+  - "MARKER_POSITIONS_REFUSED_method_class_decorator_class_pytestmark_attribute_base_class_module_pytestmark"
+  - "BEHAVIOUR_CHANGE_an_eval_marked_TestCase_under_unittest_skip_was_1_skipped_and_is_now_refused_same_as_a_skipped_plain_function_whose_marker_is_already_checked_at_collection"
+  - "STILL_COLLECTS_a_marked_TestCase_with_no_test_methods_or_with_test_False"
+  - "NOT_DONE_making_the_marker_work_on_a_TestCase_needs_a_mechanism_other_than_D_012_left_to_the_maintainer"
+  - "RESUMED_FROM_UNCOMMITTED_WORK_LEFT_BY_THE_2026_12_08_SESSION_code_tests_and_README_kept_unchanged_after_reproducing_on_main_and_running_the_probe_and_gates"
+  - "NOT_VERIFIED_pytest_versions_other_than_9_2_0"
+followups: []
+---

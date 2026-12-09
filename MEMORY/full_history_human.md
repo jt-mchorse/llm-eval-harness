@@ -4177,3 +4177,19 @@ This entry was written by the #471 session on 2026-12-07, because the #469 sessi
 - Two files changed: `eval_harness/io_utils.py` and a new test file with 54 tests. The PR reports 45 of the 54 red against the unfixed source, and 3807 passed, 28 skipped on Python 3.12.12 and 3.11.14.
 
 **Open questions / blockers:** the PR lists Linux as verified only by CI, and Windows as out of scope.
+
+## 2026-12-09 — Issue #475: an eval marker on a `unittest.TestCase` is refused
+**Duration:** ~15 min to this entry, resuming uncommitted work from 2026-12-08 · **Branch:** session/2026-12-08-0817-issue-475
+
+- An eval marker on a `unittest.TestCase` test never worked. pytest does not parametrize `TestCase` methods, so the plugin generated no dataset rows for them, and each test failed in setup with `fixture 'eval_row' not found`. Reproduced on current `main` with the issue's example: 1 error, exit 1, no judge call.
+- It is now one error during collection that names the test, names where the marker sits (the method, the class, a base class or the module's `pytestmark`) and says to write the eval test as a plain function or in a class that does not inherit from `unittest.TestCase`. No judge call is made. The README's pytest plugin section says so too.
+- A `TestCase` without an eval marker, an eval-marked plain class, an eval-marked function beside an unmarked `TestCase`, and a marked `TestCase` with no test methods all collect as before.
+- One case changed that did not error before: an eval-marked `TestCase` under `@unittest.skip` used to be reported as 1 skipped and is now refused. A skipped plain function with an eval marker is already checked at collection in the same way.
+- 18 new tests. The suite is 3853 passed, 28 skipped on Python 3.12 and 3.11. With the source change reverted, 12 of the 18 fail and 6 pass as controls.
+- The code, tests and README paragraph were written by the 2026-12-08 session, which was interrupted before committing. This session reproduced the issue on `main`, read the change against the issue, ran the probe and the gates, and kept it as written.
+
+**Why this work, this session:** filed from the #471 session as the remaining way to reach the same setup error.
+
+**Open questions / blockers:** none. Making the marker work on a `TestCase` would need something other than parametrization (D-012) and is left for the maintainer to decide. Only pytest 9.2.0 was exercised.
+
+**Next session:** none queued for the pytest plugin. PR #476.

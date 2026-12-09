@@ -464,6 +464,14 @@ left the test without rows and failing in setup with `fixture 'eval_row'
 not found` (#471). Other marks on `pytest.param`, such as `skip` and
 `xfail`, work as usual on an eval test.
 
+The eval marker is not supported on `unittest.TestCase` tests. pytest
+does not parametrize `TestCase` methods, so they get no dataset rows; an
+eval marker on such a method, on its class or in its module's
+`pytestmark` stops collection with an error that names the test, instead
+of the test failing in setup with `fixture 'eval_row' not found` (#475).
+Write eval tests as plain functions or as methods of a class that does
+not inherit from `unittest.TestCase`.
+
 The plugin parametrizes via `pytest_generate_tests`, so `pytest -k`,
 `--collect-only`, and pytest-xdist all work unchanged.
 
