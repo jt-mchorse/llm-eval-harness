@@ -655,8 +655,9 @@ def _resolve_symlinked_target(target: Path) -> Path:
 
 
 # `/dev/stdin`, `/dev/stdout`, `/dev/stderr`, `/dev/fd/N`, `/proc/self/fd/N`,
-# `/proc/thread-self/fd/N` and `/proc/<pid>/fd/N`. Nine digits at most, so the
-# number always fits the C int `os.dup` takes.
+# `/proc/thread-self/fd/N` and `/proc/<pid>/fd/N`. Nine digits at most for N, so
+# the number always fits the C int `os.dup` takes. The pid part has no such
+# cap: it is compared as text and never converted, see `_is_own_pid`.
 _STD_STREAM_ALIASES = {"/dev/stdin": 0, "/dev/stdout": 1, "/dev/stderr": 2}
 _FD_ALIAS = re.compile(r"/(?:dev|proc/(?P<owner>self|thread-self|[0-9]+))/fd/(?P<fd>[0-9]{1,9})")
 _MAX_ALIAS_HOPS = 40
@@ -685,7 +686,9 @@ def _descriptor_alias(path: str | Path) -> int | None:
 
     `/proc/<pid>/fd/N` counts only for this process's own pid, the form
     `realpath` produces on Linux; another process's descriptor cannot be
-    duplicated from here and keeps the ordinary path rules.
+    duplicated from here and keeps the ordinary path rules. The pid is
+    compared as text, so one with more digits than `int()` converts is another
+    process's like any other (#477): see `_is_own_pid`.
     """
     current = os.path.abspath(os.fspath(path)) if ".." not in Path(path).parts else None
     for _ in range(_MAX_ALIAS_HOPS):
@@ -696,7 +699,8 @@ def _descriptor_alias(path: str | Path) -> int | None:
         match = _FD_ALIAS.fullmatch(current)
         if match is not None:
             owner = match.group("owner")
-            if owner is None or not owner.isdigit() or int(owner) == os.getpid():
+            if owner is None or not owner.isdigit() or _is_own_pid(owner):
+                # At most nine digits (`_FD_ALIAS`), so this `int()` is bounded.
                 return int(match.group("fd"))
             return None
         try:
@@ -707,6 +711,24 @@ def _descriptor_alias(path: str | Path) -> int | None:
             return None
         current = os.path.normpath(os.path.join(os.path.dirname(current), link))
     return None
+
+
+def _is_own_pid(digits: str) -> bool:
+    """Whether the decimal string *digits* is this process's pid (#477).
+
+    Compared as text and never handed to `int()`. The pattern puts no limit on
+    the pid part of `/proc/<pid>/fd/N`, and `int()` refuses a string of more
+    than `sys.get_int_max_str_digits()` digits (4300 on 3.11/3.12) with a
+    `ValueError`. That is not an `OSError`, so no write seam caught it:
+    `--output /proc/<4301 digits>/fd/1` ended in a traceback at exit 1 where
+    the same path one digit shorter was the `::error::` line at exit 2.
+
+    Leading zeros are dropped first, which is what `int()` did with them for
+    every length it could convert: `/proc/0<pid>/fd/N` was this process's
+    descriptor before and still is. A pid is at least 1, so a run of nothing
+    but zeros strips to the empty string and matches no process.
+    """
+    return digits.lstrip("0") == str(os.getpid())
 
 
 def _refuse_unwritable_descriptor(fd: int, path: str | Path) -> None:
