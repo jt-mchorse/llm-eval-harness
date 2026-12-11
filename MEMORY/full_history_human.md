@@ -4193,3 +4193,18 @@ This entry was written by the #471 session on 2026-12-07, because the #469 sessi
 **Open questions / blockers:** none. Making the marker work on a `TestCase` would need something other than parametrization (D-012) and is left for the maintainer to decide. Only pytest 9.2.0 was exercised.
 
 **Next session:** none queued for the pytest plugin. PR #476.
+
+## 2026-12-10 — Issue #477: an over-long pid in `/proc/<pid>/fd/N` is a write error, not a traceback
+**Duration:** ~15 min, resuming uncommitted work from 2026-12-09 · **Branch:** session/2026-12-09-0829-issue-477
+
+- `--out` / `--output` with a `/proc/<pid>/fd/N` path whose pid part had more than 4300 digits ended in a `ValueError` traceback at exit 1. The helper that recognises descriptor names converted the pid with `int()`, and Python refuses to convert a digit string that long. The same path one digit shorter was already the one-line `::error::failed to write` at exit 2.
+- The pid is now compared as text with this process's pid, after dropping leading zeros, so the digits are never converted. A pid of any length that is not ours gets the ordinary path rules.
+- Checked beyond the issue's one command: `drift`, `validate`, `list`, `diff-json` and `calibrate` were each run with six over-long paths, and every run printed one error line and exited 2.
+- 34 new test cases. The suite is 3887 passed, 28 skipped on Python 3.11 and 3.12. With the source change reverted, 13 of the 34 fail and 21 pass as controls.
+- The code and tests were written by the 2026-12-09 session, which was interrupted before committing. This session ran the revert probe, the command sweep and the gates, and kept the change as written.
+
+**Why this work, this session:** it was the only open issue in this repo that does not wait on a maintainer decision, and the work was already sitting uncommitted in a worktree.
+
+**Open questions / blockers:** a zero-padded copy of this process's pid (`/proc/0<pid>/fd/N`) is still treated as this process, as it was before; Linux has no such name, so whether it should count is left open. Linux was not run locally.
+
+**Next session:** none queued. PR #478.

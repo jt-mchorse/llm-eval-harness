@@ -5012,3 +5012,25 @@ context_for_next_session:
   - "NOT_VERIFIED_pytest_versions_other_than_9_2_0"
 followups: []
 ---
+
+---
+session: 2026-12-10T08:28Z
+issue: 477
+branch: session/2026-12-09-0829-issue-477
+focus: THE_PID_PART_OF_PROC_PID_FD_N_WENT_TO_int_UNBOUNDED_SO_4301_DIGITS_WAS_A_VALUEERROR_TRACEBACK_AT_EXIT_1_NOW_COMPARED_AS_TEXT
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 34
+  suite: "3887 passed, 28 skipped on py3.11.14 and py3.12.12 (with --cov), fresh venvs from pip install -e .[dev]; main a9e2bf7 is 3853; ruff check + format + mypy clean"
+decisions_made: []
+measured: "origin/main a9e2bf7, macOS py3.11.14: drift --output /proc/<4301 nines>/fd/1 is a ValueError traceback at exit 1; 4300 nines and /dev/fd/<4301 nines> are the one-line ::error::failed to write at exit 2. After: all three are the one line at exit 2. Seven subcommand forms (drift, validate, validate --json, list, list --json, diff-json, calibrate --report) times six over-long paths: one ::error:: line and exit 2 every time. Revert probe (io_utils.py from origin/main, tests kept, pycache cleared, py3.11): 13 red, 21 green controls. PR #478."
+context_for_next_session:
+  - "_is_own_pid_COMPARES_digits_lstrip_0_WITH_str_getpid_THE_PID_DIGITS_NEVER_REACH_int"
+  - "THE_OTHER_int_IN__descriptor_alias_IS_THE_DESCRIPTOR_NUMBER_WHICH__FD_ALIAS_ALREADY_CAPS_AT_NINE_DIGITS"
+  - "A_ZERO_PADDED_OWN_PID_STILL_COUNTS_AS_THIS_PROCESS_AS_IT_DID_UNDER_int_AND_THE_TESTS_PIN_IT_linux_procfs_has_no_such_name_so_whether_it_should_count_is_an_open_question_not_decided_here"
+  - "RESUMED_FROM_UNCOMMITTED_WORK_LEFT_BY_THE_2026_12_09_SESSION_code_and_tests_kept_unchanged_after_the_revert_probe_a_CLI_sweep_and_the_gates"
+  - "A_VENV_WHOSE_EDITABLE_INSTALL_POINTS_AT_A_REMOVED_WORKTREE_FAILS_128_PYTEST_PLUGIN_TESTS_ON_MAIN_TOO_the_entry_point_is_not_registered_build_the_venv_from_the_worktree_under_test"
+  - "NOT_VERIFIED_linux_locally"
+followups: []
+---

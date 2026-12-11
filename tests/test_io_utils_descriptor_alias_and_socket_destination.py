@@ -522,3 +522,162 @@ def test_validate_out_dev_stdout_redirected_matches_out_to_a_file(tmp_path: Path
     assert written
     assert written in redirected.read_bytes()
     assert _temp_files(tmp_path) == []
+
+
+# --- a pid with more digits than int() converts (#477) -----------------------
+
+# `int()` refuses a string of more than `sys.get_int_max_str_digits()` digits
+# (4300 on the 3.11 and 3.12 CI runs) with a `ValueError`. The pattern caps the
+# descriptor number at nine digits but not the pid part of `/proc/<pid>/fd/N`,
+# so a path with 4301 digits there was a traceback at exit 1 from every write
+# seam, where the same path one digit shorter was the `::error::` line at exit
+# 2. The pid is now compared as text. The rows build their digit runs from
+# this constant so they sit either side of the limit of the interpreter
+# running them; where the limit is switched off they use the default's size.
+INT_DIGIT_LIMIT = sys.get_int_max_str_digits() or 4300
+
+DRIFT = ROOT / "fixtures" / "drift"
+
+
+def _nines(count: int) -> str:
+    return "9" * count
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        f"/proc/{_nines(INT_DIGIT_LIMIT + 1)}/fd/1",
+        f"/proc/{_nines(100_000)}/fd/1",
+        f"/proc/{_nines(INT_DIGIT_LIMIT)}/fd/1",  # control: converted before the fix
+        f"/proc/{_nines(10)}/fd/1",  # control
+    ],
+    ids=["limit+1", "100000", "limit", "ten"],
+)
+def test_pid_that_is_not_ours_is_not_an_alias_at_any_length(path: str) -> None:
+    assert io_utils._descriptor_alias(path) is None
+    assert io_utils._descriptor_alias(Path(path)) is None
+
+
+@pytest.mark.parametrize("call", ["atomic", "check"])
+@pytest.mark.parametrize(
+    "digits",
+    [INT_DIGIT_LIMIT + 1, 100_000, INT_DIGIT_LIMIT],
+    ids=["limit+1", "100000", "limit-control"],
+)
+def test_pid_longer_than_the_int_limit_is_an_oserror_from_both_calls(
+    call: str, digits: int
+) -> None:
+    """Refused as an unwritable path, which is what every CLI seam catches."""
+    error = _call(call, f"/proc/{_nines(digits)}/fd/1")
+    assert isinstance(error, OSError), repr(error)
+
+
+@pytest.mark.parametrize(
+    "zeros",
+    [0, 1, 5, INT_DIGIT_LIMIT + 1],
+    ids=["none-control", "one-control", "five-control", "limit+1"],
+)
+def test_own_pid_behind_leading_zeros_is_still_this_process(zeros: int) -> None:
+    """`int()` dropped leading zeros for every length it converted; so does the text rule."""
+    path = f"/proc/{'0' * zeros}{os.getpid()}/fd/6"
+    assert io_utils._descriptor_alias(path) == 6
+
+
+def test_own_pid_behind_more_zeros_than_the_limit_writes_to_the_descriptor() -> None:
+    read_end, write_end = os.pipe()
+    path = f"/proc/{'0' * (INT_DIGIT_LIMIT + 1)}{os.getpid()}/fd/{write_end}"
+    try:
+        assert _call("check", path) is None
+        assert _call("atomic", path) is None
+        os.close(write_end)
+        write_end = -1
+        assert os.read(read_end, 64) == b"new\n"
+    finally:
+        os.close(read_end)
+        if write_end != -1:
+            os.close(write_end)
+
+
+@pytest.mark.parametrize(
+    "owner",
+    [
+        "0",
+        "000",
+        "0" * (INT_DIGIT_LIMIT + 1),
+        f"{os.getpid()}0",
+        f"{os.getpid()}{'0' * (INT_DIGIT_LIMIT + 1)}",
+        f"1{os.getpid()}",
+        f"{'0' * (INT_DIGIT_LIMIT + 1)}{os.getpid() + 1}",
+    ],
+    ids=[
+        "zero-control",
+        "zeros-control",
+        "limit+1-zeros",
+        "pid-then-zero-control",
+        "pid-then-limit+1-zeros",
+        "one-then-pid-control",
+        "limit+1-zeros-then-pid+1",
+    ],
+)
+def test_only_leading_zeros_are_dropped_from_the_pid(owner: str) -> None:
+    """The neighbouring wrong rules: a prefix match, a suffix match, zero as a wildcard."""
+    assert io_utils._descriptor_alias(f"/proc/{owner}/fd/6") is None
+
+
+@pytest.mark.parametrize(
+    ("path", "fd"),
+    [
+        ("/dev/fd/999999999", 999_999_999),  # nine digits: the most the pattern takes
+        ("/dev/fd/007", 7),
+        ("/dev/fd/1234567890", None),  # ten digits
+        (f"/dev/fd/{_nines(INT_DIGIT_LIMIT + 1)}", None),
+        (f"/proc/self/fd/{_nines(INT_DIGIT_LIMIT + 1)}", None),
+        (f"/proc/thread-self/fd/{_nines(INT_DIGIT_LIMIT + 1)}", None),
+        (f"/proc/{os.getpid()}/fd/{_nines(INT_DIGIT_LIMIT + 1)}", None),
+        (f"/dev/fd/{'0' * (INT_DIGIT_LIMIT + 1)}1", None),
+    ],
+)
+def test_descriptor_number_is_capped_by_the_pattern_before_int_sees_it(
+    path: str, fd: int | None
+) -> None:
+    """Control: the module's other `int()` call was already bounded on `main`."""
+    assert io_utils._descriptor_alias(path) == fd
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        f"/proc/{_nines(INT_DIGIT_LIMIT + 1)}/fd/1",
+        f"/proc/{_nines(INT_DIGIT_LIMIT)}/fd/1",  # control: exit 2 before the fix
+        f"/dev/fd/{_nines(INT_DIGIT_LIMIT + 1)}",  # control: exit 2 before the fix
+    ],
+    ids=["proc-limit+1", "proc-limit-control", "dev-fd-limit+1-control"],
+)
+def test_drift_output_with_an_overlong_number_exits_2_without_a_traceback(path: str) -> None:
+    """The three rows of the issue's table, in a fresh interpreter for the real exit code."""
+    done = subprocess.run(
+        [
+            *[sys.executable, "-m", "eval_harness.cli", "drift", "--judge-stub"],
+            *["--golden", str(DRIFT / "golden_inputs.jsonl")],
+            *["--candidate", str(DRIFT / "shifted.jsonl")],
+            *["--output", path],
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        timeout=CHILD_TIMEOUT,
+        cwd=str(ROOT),
+    )
+    err = done.stderr.decode()
+    assert done.returncode == 2, err[-400:]
+    assert "Traceback" not in err
+    assert err.startswith("::error::failed to write /")
+    assert len(err.splitlines()) == 1
+
+
+def test_validate_out_with_an_overlong_pid_exits_2(capsys: pytest.CaptureFixture[str]) -> None:
+    path = f"/proc/{_nines(INT_DIGIT_LIMIT + 1)}/fd/1"
+    codes: list[int] = []
+    error = _run_with_timeout(lambda: codes.append(main(["validate", str(DATASET), "--out", path])))
+    assert error is None, repr(error)
+    assert codes == [2]
+    assert "failed to write" in capsys.readouterr().err
