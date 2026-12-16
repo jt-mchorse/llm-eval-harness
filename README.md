@@ -472,6 +472,12 @@ of the test failing in setup with `fixture 'eval_row' not found` (#475).
 Write eval tests as plain functions or as methods of a class that does
 not inherit from `unittest.TestCase`.
 
+Under `--doctest-modules`, a doctest in a module whose `pytestmark`
+carries the eval marker runs as a plain doctest: it gets no dataset rows
+and no judge call, and the module's eval tests run and gate as usual.
+Before, each such doctest failed in setup with `fixture 'eval_row' not
+found` (#480).
+
 The plugin parametrizes via `pytest_generate_tests`, so `pytest -k`,
 `--collect-only`, and pytest-xdist all work unchanged.
 

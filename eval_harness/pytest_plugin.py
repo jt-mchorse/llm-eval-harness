@@ -675,7 +675,16 @@ def _ensure_judge_score_runs(request: pytest.FixtureRequest):
     ``pytest_generate_tests`` now widens the closure before parametrizing, so
     the claim holds for every shape; see
     tests/test_pytest_plugin_body_signatures.py.
+
+    Only test functions are eval tests (#480). Under ``--doctest-modules`` a
+    doctest item inherits its module's ``pytestmark``, so the marker lookup
+    below finds an eval marker on it, but ``pytest_generate_tests`` is never
+    called for a doctest and it has no ``eval_row``: every doctest in an
+    eval-marked module errored in setup with that same ``fixture 'eval_row'
+    not found``. A doctest is left to run as a plain doctest.
     """
+    if not isinstance(request.node, pytest.Function):
+        return
     marker = request.node.get_closest_marker("eval")
     if marker is None:
         return
