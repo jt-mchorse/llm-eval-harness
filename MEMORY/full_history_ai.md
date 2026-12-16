@@ -5054,3 +5054,25 @@ context_for_next_session:
   - "NOT_VERIFIED_linux_locally_and_the_real_github_api_was_not_called"
 followups: []
 ---
+
+---
+session: 2026-12-16T08:24Z
+issue: 480
+branch: session/2026-12-15-0837-issue-480
+focus: THE_AUTOUSE_FIXTURE__ensure_judge_score_runs_ASKED_FOR_judge_score_ON_A_DOCTEST_THAT_INHERITED_THE_MODULE_EVAL_MARKER_NOW_ACTS_ONLY_ON_pytest_Function_ITEMS
+phase: shipped
+delta:
+  files_changed: 3
+  tests_added: 10
+  suite: "3921 passed, 28 skipped on py3.11.14 and py3.12.12 (with --cov, and again without after the commit), venvs from pip install -e .[dev]; ruff check + format + mypy clean"
+decisions_made: []
+measured: "plugin source from origin/main fc07dac, macOS py3.11.14, pytest 9.2.0, a module with an eval pytestmark, two doctests and one eval test over ten rows, pytest --doctest-modules: 10 passed, 2 errors, both fixture 'eval_row' not found. After: 12 passed. Revert probe (pytest_plugin.py from origin/main, tests kept, pycache cleared, py3.11): 6 red, 4 green controls. PR #482."
+context_for_next_session:
+  - "A_DOCTEST_ITEM_INHERITS_THE_MODULE_pytestmark_BUT_pytest_generate_tests_IS_NEVER_CALLED_FOR_IT_SO_IT_HAS_NO_eval_row"
+  - "THE_GUARD_IS_ON_THE_ITEM_TYPE_isinstance_request_node_pytest_Function_SO_ANY_OTHER_NON_FUNCTION_ITEM_TAKES_THE_SAME_PATH_none_but_doctests_was_constructed"
+  - "pytest_pyfunc_call_ONLY_SEES_FUNCTIONS_AND_pytest_runtest_makereport_ONLY_ACTS_ON_ITEMS_THAT_REACHED_judge_score_SO_NEITHER_NEEDED_A_CHANGE"
+  - "THE_FOUR_GREEN_CONTROLS_ARE_A_FUNCTION_LEVEL_MARKER_A_CLASS_LEVEL_MARKER_A_MARKED_MODULE_WITHOUT_doctest_modules_AND_A_DOCTEST_TEXT_FILE_BESIDE_A_MARKED_MODULE"
+  - "RESUMED_FROM_UNCOMMITTED_WORK_LEFT_BY_THE_2026_12_15_SESSION_rebased_onto_fc07dac_code_and_tests_kept_unchanged_after_a_fresh_reproduction_revert_probe_and_gates"
+  - "NOT_VERIFIED_linux_locally_and_pytest_versions_other_than_9_2_0"
+followups: []
+---
