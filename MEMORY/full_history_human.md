@@ -4222,3 +4222,17 @@ This entry was written by the #471 session on 2026-12-07, because the #469 sessi
 **Open questions / blockers:** none. Linux was not run locally, and the real GitHub API was not called.
 
 **Next session:** none queued for the comment module. PR #481.
+
+## 2026-12-16 — Issue #480: a doctest in an eval-marked module runs as a plain doctest
+**Duration:** not measured (resumed from the 2026-12-15 session's uncommitted work) · **Branch:** session/2026-12-15-0837-issue-480
+
+- Under `pytest --doctest-modules`, a doctest in a module whose `pytestmark` carries the eval marker inherits that marker. The plugin's always-on fixture saw the marker and asked for a judge score, which needs a dataset row. Only test functions are given dataset rows, so every such doctest failed in setup with `fixture 'eval_row' not found`.
+- Reproduced with the plugin source from current `main`: a module with two doctests and one eval test over ten rows gave 10 passed and 2 errors. After the change it gives 12 passed.
+- The change is a two-line early return: the fixture does nothing for an item that is not a test function. The README's pytest plugin section says doctests in an eval-marked module run as plain doctests.
+- 10 new test cases run pytest inside pytest. They check that the doctests pass, that a failing doctest fails as a doctest, that the eval rows still fail below the threshold, and that the judge is called once per row and never for a doctest. The suite is 3921 passed, 28 skipped on Python 3.11 and 3.12. With the source change reverted, 6 of the 10 fail and 4 pass as controls.
+
+**Why this work, this session:** filed by the 2026-12-15 hunt; it needs no maintainer decision. The previous session was cut off with the change written but not committed.
+
+**Open questions / blockers:** none. Linux was not run locally, and only pytest 9.2.0 was tried.
+
+**Next session:** none queued for the pytest plugin. PR #482.
