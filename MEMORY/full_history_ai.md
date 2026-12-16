@@ -5034,3 +5034,23 @@ context_for_next_session:
   - "NOT_VERIFIED_linux_locally"
 followups: []
 ---
+
+---
+session: 2026-12-15T08:36Z
+issue: 479
+branch: session/2026-12-15-0829-issue-479
+focus: find_sticky_comment_RETURNED_None_FROM_THE_EMPTY_PAGE_EXIT_AND_DROPPED_THE_LEGACY_COMMENT_ID_AT_AN_EXACT_MULTIPLE_OF_100_COMMENTS_NOW_RETURNS_legacy_id
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 22
+  suite: "3910 passed, 28 skipped on py3.11.14 and py3.12.12 (with --cov), fresh venvs from pip install -e .[dev]; ruff check + format + mypy clean"
+decisions_made: []
+measured: "origin/main 3f8bd8f, macOS py3.11.14, _do_request faked at 100 comments per page with bare-marker comment 4242: 99, 101, 250 comments -> find 4242 and PATCH; 100, 200 -> find None and POST. After: all five find 4242 and PATCH. Revert probe (comment.py from origin/main, tests kept, pycache cleared, py3.11): 9 red, 13 green controls. PR #481."
+context_for_next_session:
+  - "ALL_THREE_EXITS_OF_THE_PAGE_LOOP_NOW_RETURN_legacy_id_empty_page_short_page_and_the_1000_comment_cap"
+  - "tests_test_comment_legacy_full_page_py_HAS_A_PAGING_SUBCLASS_OF__FakeGithubHandler_THE_BASE_HANDLER_IGNORES_per_page_AND_page_AND_RETURNS_EVERY_COMMENT_ON_EVERY_PAGE"
+  - "THE_SHELL_ALIASES_test_TO_poetry_run_pytest_USE_SQUARE_BRACKETS_FOR_FILE_CHECKS"
+  - "NOT_VERIFIED_linux_locally_and_the_real_github_api_was_not_called"
+followups: []
+---

@@ -453,8 +453,11 @@ def find_sticky_comment(
             raise RuntimeError(
                 f"GitHub API GET {url} returned {type(result).__name__}, not a list of comments"
             )
+        # An empty page ends the listing; it is what follows a full last page
+        # when the PR has an exact multiple of 100 comments. The legacy comment
+        # found on an earlier page is still the answer (#479).
         if not result:
-            return None
+            return legacy_id
         for item in result:
             if not isinstance(item, dict):
                 raise RuntimeError(

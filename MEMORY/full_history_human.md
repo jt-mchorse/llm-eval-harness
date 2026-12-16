@@ -4208,3 +4208,17 @@ This entry was written by the #471 session on 2026-12-07, because the #469 sessi
 **Open questions / blockers:** a zero-padded copy of this process's pid (`/proc/0<pid>/fd/N`) is still treated as this process, as it was before; Linux has no such name, so whether it should count is left open. Linux was not run locally.
 
 **Next session:** none queued. PR #478.
+
+## 2026-12-15 — Issue #479: a legacy sticky comment is kept when the PR has an exact multiple of 100 comments
+**Duration:** ~10 min · **Branch:** session/2026-12-15-0829-issue-479
+
+- The `comment` subcommand looks for its earlier comment on a PR by reading the comments 100 at a time. A comment posted before the marker named its suite is meant to be taken over by the first suite to post. When the PR had exactly 100, 200, ... comments, the last full page was followed by an empty one, and the search gave up at that empty page without returning the old comment it had already found. A second comment was posted and the old one was left stale.
+- Reproduced on current `main` with a fake API: at 99, 101 and 250 comments the old comment was found and updated; at 100 and 200 it was not found and a new comment was posted. After the change all five find and update it.
+- The change is one line: the empty-page exit returns the old comment's id, as the other two exits of the loop already did.
+- 22 new test cases against a fake API that serves comments in pages. The suite is 3910 passed, 28 skipped on Python 3.11 and 3.12. With the source change reverted, 9 of the 22 fail and 13 pass as controls.
+
+**Why this work, this session:** filed by the 2026-12-15 hunt; it needs no maintainer decision.
+
+**Open questions / blockers:** none. Linux was not run locally, and the real GitHub API was not called.
+
+**Next session:** none queued for the comment module. PR #481.
