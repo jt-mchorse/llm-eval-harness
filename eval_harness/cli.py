@@ -42,7 +42,13 @@ from eval_harness.comment import (
 )
 from eval_harness.comparison import render_comparison
 from eval_harness.dataset import DatasetLoadError, load_jsonl, validate_dataset
-from eval_harness.io_utils import atomic_write_text, check_writable, find_unencodable, loads_json
+from eval_harness.io_utils import (
+    atomic_write_text,
+    check_writable,
+    find_unencodable,
+    loads_json,
+    names_stdout,
+)
 from eval_harness.judge import (
     AnthropicBackend,
     Judge,
@@ -498,10 +504,15 @@ def _run_calibrate(args: argparse.Namespace) -> int:
     if (rc := _write_output(args.report, report)) is not None:
         return rc
 
+    # With `--report /dev/stdout` the report is on stdout, so these two lines
+    # would be appended to it (#483); they go to stderr in that case only.
+    status = sys.stderr if names_stdout(args.report) else sys.stdout
     print(
-        f"calibration: n={result.n} kappa={result.cohens_kappa:.3f} pearson_r={result.pearson_r:.3f}"
+        f"calibration: n={result.n} kappa={result.cohens_kappa:.3f} "
+        f"pearson_r={result.pearson_r:.3f}",
+        file=status,
     )
-    print(f"report written to {args.report}")
+    print(f"report written to {args.report}", file=status)
 
     if result.cohens_kappa < args.threshold_kappa:
         # `.3f` on κ against an *unformatted* threshold made this annotation read

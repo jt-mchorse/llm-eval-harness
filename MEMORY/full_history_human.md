@@ -4236,3 +4236,17 @@ This entry was written by the #471 session on 2026-12-07, because the #469 sessi
 **Open questions / blockers:** none. Linux was not run locally, and only pytest 9.2.0 was tried.
 
 **Next session:** none queued for the pytest plugin. PR #482.
+
+## 2026-12-18 — Issue #483: drift and calibrate keep their status lines out of a report sent to stdout
+**Duration:** about 10 min (08:18Z to 08:27Z by the clock) · **Branch:** session/2026-12-16-0835-issue-483
+
+- `drift --output /dev/stdout` and `calibrate --report /dev/stdout` wrote the report to stdout and then printed their status lines to the same stream. Redirected to a file, the drift report was 10447 bytes instead of 10355 and ended with `</html>wrote /dev/stdout: length=0.729 ...`, at exit 0.
+- A new helper, `io_utils.names_stdout`, says whether a path is an alias of descriptor 1. When it is, both commands print the status lines to stderr. For any other destination they stay on stdout. After the change the redirected file is byte-identical to the one `--output file.html` writes.
+- The rule looks at the path, not at what the descriptor is open on. In a terminal, descriptors 1 and 2 are the same device, so a comparison of open files would have treated `/dev/stderr` as stdout.
+- 39 new test cases, most of them running the command in a child process with stdout redirected, piped, or appended to a log. The suite is 3961 passed, 28 skipped on Python 3.11 and 3.12. With the two call sites reverted, 9 fail and 30 pass as controls.
+
+**Why this work, this session:** filed by the 2026-12-16 sweep; it needs no maintainer decision, and the 2026-12-16 session was cut off after creating the branch.
+
+**Open questions / blockers:** none. Linux was not run locally, and the calibrate case was measured only through the tests.
+
+**Next session:** none queued for this. PR #484.
