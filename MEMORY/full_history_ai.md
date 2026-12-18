@@ -5076,3 +5076,25 @@ context_for_next_session:
   - "NOT_VERIFIED_linux_locally_and_pytest_versions_other_than_9_2_0"
 followups: []
 ---
+
+---
+session: 2026-12-18T08:26Z
+issue: 483
+branch: session/2026-12-16-0835-issue-483
+focus: DRIFT_AND_CALIBRATE_PRINTED_THEIR_STATUS_LINES_TO_STDOUT_AFTER_WRITING_THE_REPORT_TO_DEV_STDOUT_SO_THE_REDIRECTED_FILE_HELD_BOTH_NOW_STDERR_WHEN_THE_DESTINATION_NAMES_DESCRIPTOR_1
+phase: shipped
+delta:
+  files_changed: 5
+  tests_added: 39
+  suite: "3961 passed, 28 skipped on py3.11.14 and py3.12.12, fresh venvs from pip install -e .[dev], and again on 3.11 after the commit; ruff check + format + mypy clean"
+decisions_made: []
+measured: "origin/main de73b22, macOS py3.11.14, drift on fixtures/drift golden vs shifted with --judge-stub: --output file.html is 10355 bytes; --output /dev/stdout > redir.html was 10447 bytes ending in the wrote line, stderr empty, exit 0. After: 10355 bytes, cmp identical, the wrote line on stderr. Revert probe (drift.py and cli.py from origin/main, tests and io_utils.names_stdout kept, pycache cleared, py3.11): 9 red, 30 green (9 stream controls, 21 names_stdout rows). PR #484."
+context_for_next_session:
+  - "io_utils_names_stdout_IS__descriptor_alias_EQUALS_1_DECIDED_FROM_THE_PATH_dev_fd_3_UNDER_3_TO_1_IS_NOT_STDOUT"
+  - "COMPARING_OPEN_FILES_WAS_REJECTED_IN_A_TERMINAL_DESCRIPTORS_1_AND_2_ARE_ONE_DEVICE_SO_dev_stderr_WOULD_COUNT_AS_STDOUT"
+  - "python_m_eval_harness_drift_PUTS_A_runpy_RuntimeWarning_ON_STDERR_SO_A_CHILD_PROCESS_TEST_OF_THE_MODULE_FORM_CANNOT_ASSERT_STDERR_IS_EMPTY"
+  - "THE_calibrate_CASE_WAS_NOT_MEASURED_BY_HAND_ONLY_THROUGH_THE_TESTS_WITH_A_FIXED_ANSWER_BACKEND"
+  - "RESUMED_THE_BRANCH_AND_WORKTREE_THE_2026_12_16_SESSION_CREATED_it_had_no_changes_and_no_plan_comment"
+  - "NOT_VERIFIED_linux_locally_the_proc_self_fd_1_child_row_only_runs_where_that_path_exists"
+followups: []
+---
