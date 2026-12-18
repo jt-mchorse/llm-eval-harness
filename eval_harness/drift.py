@@ -46,7 +46,7 @@ from pathlib import Path
 
 from eval_harness.comparison import render_classified, render_comparison
 from eval_harness.dataset import refuse_bare_string
-from eval_harness.io_utils import atomic_write_text, find_unencodable, loads_json
+from eval_harness.io_utils import atomic_write_text, find_unencodable, loads_json, names_stdout
 from eval_harness.judge import clamp_judge_score, unsigned_zero
 
 # ----------------------------------------------------------------------
@@ -1610,7 +1610,10 @@ def cli(argv: Sequence[str] | None = None) -> int:
             f", judge={render_classified(report.judge.drift_score, report.judge.threshold)} "
             f"({report.judge.status})"
         )
-    print(summary)
+    # With `--output /dev/stdout` the report itself is on stdout, and this line
+    # after it ended up inside the redirected file, past `</html>` (#483). It
+    # goes to stderr then; for every other destination it stays on stdout.
+    print(summary, file=sys.stderr if names_stdout(args.output) else sys.stdout)
     return 0
 
 

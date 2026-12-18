@@ -552,6 +552,11 @@ eval-harness drift \
 # stdout: wrote /tmp/drift.html: length=0.729 (drifted), embedding=0.147 (drifted), judge=0.896 (drifted)
 ```
 
+With `--output /dev/stdout` the report is the only thing on stdout and that
+line goes to stderr, so `drift ... --output /dev/stdout > drift.html` leaves
+exactly the report in the file. `calibrate --report /dev/stdout` does the
+same with its two status lines.
+
 Three axes are scored:
 
 - **Length** — char-count histogram of inputs. See the out-of-support

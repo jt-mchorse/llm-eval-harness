@@ -713,6 +713,26 @@ def _descriptor_alias(path: str | Path) -> int | None:
     return None
 
 
+def names_stdout(path: str | Path) -> bool:
+    """Whether *path* is an alias of this process's standard output (#483).
+
+    A command that writes its artifact to `--output PATH` and then prints a
+    status line on stdout puts both on one stream when PATH is `/dev/stdout`:
+    the line lands after the artifact, in the file or pipe the operator asked
+    for the artifact alone. Callers ask this before printing and send the
+    line to stderr when it is true.
+
+    True for every spelling `_descriptor_alias` reads as descriptor 1
+    (`/dev/stdout`, `/dev/fd/1`, `/proc/self/fd/1`, a symlink to one of them).
+    The answer comes from the path, not from what the descriptor is open on:
+    in a terminal descriptors 1 and 2 are the same device, so comparing open
+    files would call `/dev/stderr` stdout and move the status line onto the
+    stream the artifact was just written to. For the same reason `/dev/fd/3`
+    is not stdout here even under `3>&1`.
+    """
+    return _descriptor_alias(path) == 1
+
+
 def _is_own_pid(digits: str) -> bool:
     """Whether the decimal string *digits* is this process's pid (#477).
 
