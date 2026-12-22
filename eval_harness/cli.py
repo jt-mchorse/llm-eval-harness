@@ -48,6 +48,7 @@ from eval_harness.io_utils import (
     find_unencodable,
     loads_json,
     names_stdout,
+    run_guarding_stdout,
 )
 from eval_harness.judge import (
     AnthropicBackend,
@@ -196,6 +197,11 @@ def _write_output(path: str, rendered: str) -> int | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the CLI. A stdout its consumer has closed is exit 2, for every subcommand (#485)."""
+    return run_guarding_stdout(lambda: _main(argv))
+
+
+def _main(argv: list[str] | None) -> int:
     # `judge calibrate ...` is a backwards-compat alias for `calibrate ...`.
     # Rewrite the argv before argparse sees it so the alias resolves to the
     # canonical subcommand without registering a visible `judge` subparser
@@ -208,6 +214,33 @@ def main(argv: list[str] | None = None) -> int:
     if len(argv) >= 2 and argv[0] == "judge" and argv[1] == "calibrate":
         argv = ["calibrate", *argv[2:]]
 
+    parser = _build_parser()
+    args = parser.parse_args(argv)
+    # The `judge calibrate` legacy alias is normalized to `calibrate` by the
+    # argv-rewrite above, so `args.command` is never "judge" (no `judge`
+    # subparser is registered under dest="command"). The dispatch falls
+    # through to the canonical `calibrate` branch below — see #105.
+    if args.command == "calibrate":
+        return _run_calibrate(args)
+    if args.command == "run":
+        return _run_run(args)
+    if args.command == "list":
+        return _run_list(args)
+    if args.command == "diff":
+        return _run_diff(args)
+    if args.command == "diff-json":
+        return _run_diff_json(args)
+    if args.command == "comment":
+        return _run_comment(args)
+    if args.command == "drift":
+        return _run_drift(args)
+    if args.command == "validate":
+        return _run_validate(args)
+    parser.error(f"unknown command {args.command!r}")
+    return 2  # unreachable
+
+
+def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="eval-harness", description="Reusable LLM eval framework."
     )
@@ -356,29 +389,7 @@ def main(argv: list[str] | None = None) -> int:
         "--cluster-k", type=int, default=8, help="K-means cluster count (default: 8)."
     )
 
-    args = parser.parse_args(argv)
-    # The `judge calibrate` legacy alias is normalized to `calibrate` by the
-    # argv-rewrite at the top of main(), so `args.command` is never "judge"
-    # (no `judge` subparser is registered under dest="command"). The dispatch
-    # falls through to the canonical `calibrate` branch below — see #105.
-    if args.command == "calibrate":
-        return _run_calibrate(args)
-    if args.command == "run":
-        return _run_run(args)
-    if args.command == "list":
-        return _run_list(args)
-    if args.command == "diff":
-        return _run_diff(args)
-    if args.command == "diff-json":
-        return _run_diff_json(args)
-    if args.command == "comment":
-        return _run_comment(args)
-    if args.command == "drift":
-        return _run_drift(args)
-    if args.command == "validate":
-        return _run_validate(args)
-    parser.error(f"unknown command {args.command!r}")
-    return 2  # unreachable
+    return parser
 
 
 def _run_drift(args: argparse.Namespace) -> int:

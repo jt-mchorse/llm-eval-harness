@@ -46,7 +46,13 @@ from pathlib import Path
 
 from eval_harness.comparison import render_classified, render_comparison
 from eval_harness.dataset import refuse_bare_string
-from eval_harness.io_utils import atomic_write_text, find_unencodable, loads_json, names_stdout
+from eval_harness.io_utils import (
+    atomic_write_text,
+    find_unencodable,
+    loads_json,
+    names_stdout,
+    run_guarding_stdout,
+)
 from eval_harness.judge import clamp_judge_score, unsigned_zero
 
 # ----------------------------------------------------------------------
@@ -1618,7 +1624,8 @@ def cli(argv: Sequence[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(cli())
+    # The same closed-stdout handling `eval-harness drift` gets from `cli.main` (#485).
+    raise SystemExit(run_guarding_stdout(cli))
 
 
 __all__ = [

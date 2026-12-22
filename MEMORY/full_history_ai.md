@@ -5098,3 +5098,27 @@ context_for_next_session:
   - "NOT_VERIFIED_linux_locally_the_proc_self_fd_1_child_row_only_runs_where_that_path_exists"
 followups: []
 ---
+
+---
+session: 2026-12-22T08:25Z
+issue: 485
+branch: session/2026-12-21-0832-issue-485
+focus: A_CONSUMER_CLOSING_STDOUT_EARLY_ENDED_EVERY_SUBCOMMAND_IN_A_BrokenPipeError_TRACEBACK_AT_EXIT_1_OR_EXCEPTION_IGNORED_AT_EXIT_120_NOW_ONE_ERROR_LINE_AND_EXIT_2_HANDLED_ONCE_AROUND_cli_main
+phase: shipped
+delta:
+  files_changed: 5
+  tests_added: 39
+  suite: "4001 passed, 28 skipped on py3.11 and py3.12 (with --cov), venvs from pip install -e .[dev], and again on 3.11 after the commit; ruff check + format + mypy clean"
+decisions_made: []
+measured: "origin/main 1696db1, macOS py3.11 and py3.12, diff-json --format json on two identical 600-row run files piped to head -1: BrokenPipeError traceback, exit 1; --help piped to true: Exception ignored, exit 120. After: one ::error::failed to write to stdout line and exit 2 for both; --out /dev/stdout piped to head stays exit 2 and > /dev/null stays exit 0. Revert probe (cli.py, drift.py, io_utils.py from origin/main, tests kept, pycache cleared, py3.11): 25 red, 14 green controls. PR #487."
+context_for_next_session:
+  - "io_utils_run_guarding_stdout_WRAPS_THE_WHOLE_COMMAND_IN_cli_main_AND_IN_THE_drift_MODULE_ENTRY_POINT_IT_FLUSHES_STDOUT_BEFORE_RETURNING_AND_ON_SystemExit"
+  - "AFTER_A_FAILURE_THE_STDOUT_DESCRIPTOR_IS_POINTED_AT_THE_NULL_DEVICE_SO_THE_INTERPRETERS_FLUSH_AT_EXIT_CANNOT_FAIL_AGAIN"
+  - "A_PIPE_WHOSE_READ_END_IS_CLOSED_BEFORE_THE_CHILD_STARTS_FAILS_EVERY_WRITE_SO_THE_TESTS_DO_NOT_DEPEND_ON_THE_HOSTS_PIPE_BUFFER_SIZE"
+  - "TESTS_PATCH_cli__run_calibrate_BY_NAME_SO_THE_DISPATCH_MUST_LOOK_THE_HANDLER_UP_AT_CALL_TIME_a_dict_of_handlers_built_at_import_went_2_red_in_test_cli_judge_alias_and_was_dropped"
+  - "IN_PROCESS_TESTS_OF_THE_GUARD_MUST_REPLACE_sys_stdout_WITH_A_STAND_IN_or_a_failure_would_redirect_the_test_runners_own_descriptor"
+  - "A_BrokenPipeError_FROM_SOMETHING_OTHER_THAN_STDOUT_INSIDE_A_COMMAND_IS_REPORTED_AS_A_STDOUT_FAILURE_no_reliable_way_to_tell_them_apart_was_found"
+  - "RESUMED_UNCOMMITTED_WORK_LEFT_BY_THE_2026_12_21_SESSION_the_draft_lacked_the_drift_import_and_had_no_tests"
+  - "NOT_VERIFIED_linux_locally_a_closed_stderr_and_a_mid_output_write_error_other_than_a_broken_pipe"
+followups: []
+---

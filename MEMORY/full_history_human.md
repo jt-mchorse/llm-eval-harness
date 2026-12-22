@@ -4250,3 +4250,18 @@ This entry was written by the #471 session on 2026-12-07, because the #469 sessi
 **Open questions / blockers:** none. Linux was not run locally, and the calibrate case was measured only through the tests.
 
 **Next session:** none queued for this. PR #484.
+
+## 2026-12-22 — Issue #485: a closed stdout is one error line and exit 2
+**Duration:** about 15 min for the resumed part (08:14Z to 08:27Z by the clock) · **Branch:** session/2026-12-21-0832-issue-485
+
+- When the program reading the CLI's output closed the pipe early (`eval-harness diff-json ... | head -1`), the command ended in a `BrokenPipeError` traceback at exit 1, the code reserved for a finding. Small output did not fail in the command at all: Python's flush at exit printed "Exception ignored" and the process exited 120.
+- A new helper, `io_utils.run_guarding_stdout`, now wraps the whole command in `cli.main` and in the `python -m eval_harness.drift` entry point. It flushes stdout before returning and turns a broken pipe into one `::error::failed to write to stdout` line on stderr and exit 2. Only a broken pipe is caught around the command, so a bug elsewhere keeps its traceback.
+- When rows are flagged and stdout is closed, the exit code is 2 and not 1, because the report was not delivered.
+- 39 new test cases. The child-process ones hand the command a pipe whose read end is already closed, so they do not depend on the host's pipe buffer size. The suite is 4001 passed, 28 skipped on Python 3.11 and 3.12. With the three source files reverted, 25 fail and 14 pass as controls.
+- The draft left by the previous session replaced the dispatch chain with a table of handlers built at import time. Two existing tests patch a handler by name and failed against it, so the original chain was kept.
+
+**Why this work, this session:** filed by an earlier sweep; it needs no maintainer decision, and the 2026-12-21 session was cut off with the fix drafted but uncommitted and untested.
+
+**Open questions / blockers:** none. Linux was not run locally. A broken pipe raised inside a command by something other than stdout would be reported as a stdout failure.
+
+**Next session:** none queued for this. PR #487.
