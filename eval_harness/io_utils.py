@@ -36,6 +36,7 @@ import re
 import secrets
 import stat
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -898,6 +899,83 @@ def _copy_existing_mode(target: Path, tmp_path: Path) -> None:
     except FileNotFoundError:
         return
     os.chmod(tmp_path, mode)
+
+
+def run_guarding_stdout(body: Callable[[], int]) -> int:
+    """Run a command body; a stdout that cannot take the output is exit 2 (#485).
+
+    The one place the CLI handles a consumer that closed stdout early
+    (`eval-harness diff-json ... | head -1`). Every subcommand printed its
+    output with a bare `print`, so the `BrokenPipeError` ended the process in
+    a traceback at exit 1, the code these commands reserve for a finding,
+    where the same bytes sent with `--out /dev/stdout` were an `::error::`
+    line at exit 2. Handled here, around the whole command, so a subcommand
+    cannot be left out.
+
+    Two things can happen and both end the same way:
+
+    - output larger than the stream's buffer raises inside *body*, from the
+      `print` itself;
+    - smaller output sits in Python's buffer and raises only when it is
+      flushed, which Python otherwise does at interpreter exit, printing
+      "Exception ignored ... BrokenPipeError" and exiting 120. So stdout is
+      flushed here, after *body* and also when argparse leaves through
+      `SystemExit` (`--help` prints to stdout).
+
+    The exit code is 2 whatever *body* returned or would have returned: when
+    rows are flagged and stdout is closed, the report was not delivered, and
+    exit 1 would claim it was.
+
+    Inside *body* only `BrokenPipeError` is caught, so a bug elsewhere keeps
+    its traceback (D-020). The final flush writes to stdout and nothing else,
+    so any `OSError` from it (a full disk behind a redirect) is the same
+    failure.
+
+    Afterwards the stdout descriptor is pointed at the null device, as the
+    Python documentation's note on `SIGPIPE` describes: whatever is still
+    buffered is flushed there at exit instead of failing a second time.
+    """
+    try:
+        code = body()
+    except BrokenPipeError as e:
+        return _stdout_failed(e)
+    except SystemExit:
+        if (failure := _flush_stdout()) is not None:
+            return _stdout_failed(failure)
+        raise
+    if (failure := _flush_stdout()) is not None:
+        return _stdout_failed(failure)
+    return code
+
+
+def _flush_stdout() -> OSError | None:
+    """Flush `sys.stdout`; return the `OSError` if the flush failed.
+
+    `sys.stdout` is `None` when the process was started with descriptor 1
+    closed (`>&-`); `print` is a no-op then and there is nothing to flush.
+    """
+    if sys.stdout is None:
+        return None
+    try:
+        sys.stdout.flush()
+    except OSError as e:
+        return e
+    return None
+
+
+def _stdout_failed(err: OSError) -> int:
+    """Discard what stdout still holds, report on stderr, and return 2."""
+    with contextlib.suppress(OSError, ValueError, AttributeError):
+        # `fileno()` raises on a replaced stream with no descriptor (a test's
+        # capture buffer); there is nothing to redirect in that case.
+        fd = sys.stdout.fileno()
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        try:
+            os.dup2(devnull, fd)
+        finally:
+            os.close(devnull)
+    print(f"::error::failed to write to stdout: {err}", file=sys.stderr)
+    return 2
 
 
 def copy_json_value(value: Any) -> Any:

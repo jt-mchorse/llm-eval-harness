@@ -374,6 +374,12 @@ out of the seam. The last row is unchanged and deliberate: a bare exception
 from a caller's own `Backend` keeps its traceback, because swallowing it
 into exit 2 would report a real bug as a usage error.
 
+A stdout whose consumer has gone away is also exit 2, for every
+subcommand (#485): `eval-harness diff-json ... | head -1` ends in one
+`::error::failed to write to stdout` line on stderr, not a broken-pipe
+traceback at exit 1. That holds when rows are flagged too, because the
+report was not delivered and exit 1 would say it was.
+
 Run history is stored in SQLite at `~/.eval-harness/runs.db` (override
 with `--db`); two tables, `runs` and `rows`, with a foreign key from
 `rows` to `runs`. `eval-harness diff --current <run_id> --baseline
