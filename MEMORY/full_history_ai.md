@@ -5122,3 +5122,27 @@ context_for_next_session:
   - "NOT_VERIFIED_linux_locally_a_closed_stderr_and_a_mid_output_write_error_other_than_a_broken_pipe"
 followups: []
 ---
+
+---
+session: 2026-12-22T08:57Z
+issue: 488
+branch: session/2026-12-22-0848-issue-488
+focus: WITH_STDERR_CLOSED_AT_STARTUP_sys_stderr_IS_None_AND_EVERY_STDERR_LINE_WAS_PRINTED_TO_STDOUT_NOW_run_guarding_stdout_GIVES_THE_COMMAND_A_DISCARDING_STDERR_AND_HOLDS_A_CLOSED_DESCRIPTOR_2_ON_THE_NULL_DEVICE_WHILE_IT_RUNS
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 28
+  suite: "4030 passed, 28 skipped on py3.11.14 and py3.12.12 (with --cov), venvs from pip install -e .[dev], and again on 3.11 after the commit; ruff check + format + mypy clean"
+decisions_made: []
+measured: "origin/main 76db042, macOS py3.11.14, each command with 2>/dev/null and with 2>&-: drift --output /dev/stdout stdout 10355 vs 10447 bytes, validate fixtures/broken.jsonl 74 vs 392, calibrate --report /dev/stdout 2426 vs 2502, diff-json on missing files 0 vs 78, eval-harness bogus 0 vs 128 (argparse usage), run with a baseline valid JSON vs not valid JSON; exit codes equal in both columns. After: byte-identical stdout in all eleven comparable rows and run is one JSON document, exit codes unchanged, same on py3.12.12. Descriptor probe before: the report temp file of drift, diff-json --out and calibrate --report was opened on descriptor 2; after: only /dev/null. Revert probe (io_utils.py from origin/main, tests kept, pycache cleared, py3.11): 21 red, 7 green controls. PR #489."
+context_for_next_session:
+  - "io_utils__standing_in_for_a_missing_stderr_IS_A_CONTEXT_MANAGER_INSIDE_run_guarding_stdout_IT_SETS_sys_stderr_TO_A__DiscardingStream_ONLY_WHEN_IT_IS_None_AND_SETS_None_BACK_ON_EXIT"
+  - "A_CLOSED_DESCRIPTOR_2_IS_OPENED_ON_os_devnull_FOR_THE_SAME_DURATION_AND_CLOSED_AFTERWARDS_ONLY_IF_fstat_2_STILL_HAS_THE_dev_AND_ino_THE_GUARD_OPENED"
+  - "argparse_error_CALLS_print_usage_WITH_sys_stderr_AND_print_usage_DEFAULTS_None_TO_sys_stdout_THAT_IS_HOW_USAGE_TEXT_REACHED_STDOUT"
+  - "SQLITE_ALREADY_OPENS_THE_NULL_DEVICE_ON_A_FREE_DESCRIPTOR_BELOW_3_SO_run_AND_list_NEVER_HAD_A_DB_FILE_ON_DESCRIPTOR_2"
+  - "NO_WRITER_TO_DESCRIPTOR_2_BY_NUMBER_WAS_FOUND_IN_THE_HARNESS_the_git_rev_parse_child_has_its_stderr_captured_so_no_corrupted_report_was_measured_only_the_exposure"
+  - "TESTS_CLOSE_DESCRIPTOR_2_IN_THE_CHILD_WITH_preexec_fn_BECAUSE_subprocess_CANNOT_EXPRESS_A_CLOSED_STANDARD_STREAM"
+  - "NOT_COVERED_a_direct_in_process_call_of_eval_harness_drift_cli_which_does_not_pass_through_the_guard"
+  - "NOT_VERIFIED_linux_locally_and_windows_pythonw"
+followups: []
+---

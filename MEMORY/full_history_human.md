@@ -4265,3 +4265,17 @@ This entry was written by the #471 session on 2026-12-07, because the #469 sessi
 **Open questions / blockers:** none. Linux was not run locally. A broken pipe raised inside a command by something other than stdout would be reported as a stdout failure.
 
 **Next session:** none queued for this. PR #487.
+
+## 2026-12-22 — Issue #488: with no stderr, diagnostics are dropped instead of written to stdout
+**Duration:** about 12 min (08:48Z to 09:00Z by the clock) · **Branch:** session/2026-12-22-0848-issue-488
+
+- When the harness was started with stderr closed (`2>&-`), Python set `sys.stderr` to `None` and every `print(..., file=sys.stderr)` wrote to stdout. `drift --output /dev/stdout 2>&- > drift.html` produced 10447 bytes instead of 10355, with the status line after `</html>`, at exit 0. A mistyped subcommand put argparse's usage text on stdout, and `run` left its delta table after the run JSON.
+- `io_utils.run_guarding_stdout`, the wrapper #487 put around `cli.main` and the `python -m eval_harness.drift` entry point, now gives the command a stderr that discards what it is given whenever there is none, and sets `sys.stderr` back to `None` when the command returns. No individual `print` was changed. Exit codes are the same as with `2>/dev/null`.
+- With descriptor 2 closed, the next file the process opens is given the number 2. A probe showed this was the report's temp file for `drift`, `diff-json --out` and `calibrate --report`. Nothing in the harness was found writing to descriptor 2 by number, so no corrupted report was measured, but the guard now holds the null device on a closed descriptor 2 while the command runs and closes it again afterwards.
+- 28 new tests. The child-process ones start a real process with descriptor 2 closed and compare stdout byte for byte, and the exit code, with the same command under `2>/dev/null`. The suite is 4030 passed, 28 skipped on Python 3.11 and 3.12. With `io_utils.py` reverted, 21 fail and 7 pass as controls.
+
+**Why this work, this session:** filed by tonight's sweep after #487 merged; it needs no maintainer decision.
+
+**Open questions / blockers:** none. Linux and Windows were not run locally. A program that calls `eval_harness.drift.cli` directly does not pass through the guard.
+
+**Next session:** none queued for this. PR #489.
