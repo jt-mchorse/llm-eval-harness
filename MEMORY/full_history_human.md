@@ -4279,3 +4279,16 @@ This entry was written by the #471 session on 2026-12-07, because the #469 sessi
 **Open questions / blockers:** none. Linux and Windows were not run locally. A program that calls `eval_harness.drift.cli` directly does not pass through the guard.
 
 **Next session:** none queued for this. PR #489.
+
+## 2026-12-23 — Issue #490: `scripts/capture_demo.py` did not get the CLI's closed-stderr and closed-stdout handling
+
+- #488 gave `eval-harness` a discarding stderr when descriptor 2 is closed, and #485 made a consumer that closed stdout early one error line at exit 2. Both were added to `cli.main`. `scripts/capture_demo.py` has its own `main` and its own promise of the same exit-code contract, and was left as it was.
+- Measured before the fix: with `2>&-`, a mistyped flag put 148 bytes of usage text on stdout, and the two `::error::` paths put their line there. With the reader of stdout gone, the script ended in "Exception ignored ... BrokenPipeError" at exit 120.
+- `main` now runs through `run_guarding_stdout`, as `cli.main` does, with argument parsing inside it. After the fix stdout is empty in those three cases and the closed-stdout case is one `::error::` line at exit 2.
+- 12 new tests with real child processes. Against the unfixed script 7 fail and 5 pass as controls. The suite is 4043 passed, 28 skipped on Python 3.11 and 3.12.
+
+**Why this work, this session:** found by re-running last night's #488 fix against every entry point in the repo. The PR for #488 listed what it did not cover and this script was not on the list.
+
+**Open questions / blockers:** none. The three scripts under `examples/` were left alone: they take no arguments and write nothing to stderr.
+
+**Next session:** none queued. PR #491.
