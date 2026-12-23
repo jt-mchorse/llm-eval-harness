@@ -38,6 +38,8 @@ import webbrowser
 from contextlib import redirect_stdout
 from pathlib import Path
 
+from eval_harness.io_utils import run_guarding_stdout
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "docs" / "demo-artifacts"
 
@@ -170,6 +172,25 @@ def _sticky_comment_cheatsheet() -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the capture with the stream handling `eval-harness` has (#490).
+
+    `_fail` promises this script the subcommands' exit-code contract, and two
+    of the seams behind that contract were added to `cli.main` only:
+
+    - With stderr closed (`2>&-`) `sys.stderr` is `None`, so every
+      `print(..., file=sys.stderr)` here, and argparse's usage text, went to
+      stdout (#488 for the CLI).
+    - A consumer that closed stdout early (`capture_demo.py | head -1`) was
+      "Exception ignored ... BrokenPipeError" at exit 120, where the CLI
+      prints one `::error::` line and exits 2 (#485).
+
+    `run_guarding_stdout` is the one place both are handled, so the script
+    goes through it too, argument parsing included.
+    """
+    return run_guarding_stdout(lambda: _main(argv))
+
+
+def _main(argv: list[str] | None) -> int:
     parser = argparse.ArgumentParser(
         description="Deterministic 60-second demo capture orchestrator for llm-eval-harness."
     )

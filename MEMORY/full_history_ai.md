@@ -5146,3 +5146,24 @@ context_for_next_session:
   - "NOT_VERIFIED_linux_locally_and_windows_pythonw"
 followups: []
 ---
+
+---
+session: 2026-12-23T08:36Z
+issue: 490
+branch: session/2026-12-23-0831-issue-490
+focus: SCRIPTS_CAPTURE_DEMO_WAS_AN_ENTRY_POINT_THE_488_AND_485_STREAM_FIXES_DID_NOT_WRAP_SO_2_CLOSED_STILL_PUT_ERROR_LINES_ON_STDOUT_AND_A_CLOSED_STDOUT_WAS_EXIT_120_NOW_main_GOES_THROUGH_run_guarding_stdout
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 12
+  suite: "4043 passed, 28 skipped on py3.11.14 and py3.12.12, run after the code commit, macOS; ruff check + format + mypy clean"
+decisions_made: []
+measured: "origin/main 0ede56f, py3.11.14, 2>/dev/null vs 2>&-: capture_demo.py --bogus stdout 0 vs 148 bytes, --pause-seconds -1 0 vs 48, --output-dir /dev/null/x 0 vs 98, all exit 2; after: 0 vs 0. capture_demo.py piped to 'sleep 0': exit 120 with Exception ignored BrokenPipeError before, exit 2 with one ::error:: line after. Descriptor 2 during a 2>&- capture: a temp file and fixtures/sample_factuality_v1.jsonl before, only /dev/null after. Revert probe (scripts/capture_demo.py from origin/main, pycache cleared, 12 new tests): 7 red, 5 green; the 5 are controls (--help, a whole capture, an existing stderr in a child and in process, the case-table check). Linux not run locally. PR #491."
+context_for_next_session:
+  - "capture_demo_main_IS_NOW_run_guarding_stdout_OVER__main_THE_SAME_SHAPE_AS_cli_main_so_the_script_imports_eval_harness_io_utils_at_module_top"
+  - "THE_CLOSED_STDOUT_HALF_WAS_NOT_IN_THE_ISSUE_it_was_found_reading_the_wrapper_and_fixed_by_the_same_line"
+  - "THE_WHOLE_CAPTURE_CONTROL_USES_ONE_OUTPUT_DIR_FOR_BOTH_RUNS_because_the_script_prints_the_artifact_path"
+  - "NOT_COVERED_examples_py_they_take_no_arguments_and_write_nothing_to_stderr"
+  - "WHEN_A_STREAM_FIX_LANDS_IN_cli_main_GREP_FOR_EVERY_OTHER_if___name___main_AND_raise_SystemExit_main"
+followups: []
+---
