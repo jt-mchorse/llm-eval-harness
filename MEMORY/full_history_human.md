@@ -4292,3 +4292,17 @@ This entry was written by the #471 session on 2026-12-07, because the #469 sessi
 **Open questions / blockers:** none. The three scripts under `examples/` were left alone: they take no arguments and write nothing to stderr.
 
 **Next session:** none queued. PR #491.
+
+## 2026-12-24 — Issue #492: a redirected comment POST was reported as "upserted ... id=0" with nothing posted
+
+- `urllib` follows a 301, 302 or 303 on a POST by sending a GET with no body to the new location. For the POST that creates the sticky comment, that GET returned the comment list under a 200, and `eval-harness comment` printed `upserted sticky comment id=0` at exit 0. GitHub answers the old path of a renamed or transferred repository with a redirect, so a stale `--repo` could reach this.
+- `_do_request` now checks, for a POST or PATCH, whether the reply came through a redirect, and raises the `RuntimeError` the CLI already reports as one `::error::` line at exit 2. The message names where the request was redirected to and says to check `--repo`. A 307 or 308 on the POST, and any redirect on the PATCH, were already errors; their message now names the `Location` too. The listing GET still follows a redirect.
+- The write is refused, not sent again to the new location. Re-sending would need a rule for when the token may go to the new URL.
+- The first version used a separate opener for writes that does not follow redirects. Three existing tests in `test_comment_bad_repo.py` replace `request.urlopen` to stand in for the network, and with the separate opener their POST went to the real API (with the token `dummy`, answered 401). The check was moved to after `request.urlopen` returns, so every request still goes through the one place the tests replace. The cost is that `urllib` still sends one GET with no body to the new location before the error.
+- 26 new tests against a loopback server. With `comment.py` reverted, 19 fail and 7 pass as controls. The suite is 4070 passed, 28 skipped on Python 3.11 and 3.12.
+
+**Why this work, this session:** filed by tonight's hunt and reproduced on `origin/main` before any change; it needs no maintainer decision.
+
+**Open questions / blockers:** none for this issue. Seen while measuring and not changed here: the listing GET forwards the Authorization header to a different host when it is redirected there. Linux was not run locally, and what status api.github.com gives a POST to a renamed repository was not tested.
+
+**Next session:** none queued for this. PR #493.

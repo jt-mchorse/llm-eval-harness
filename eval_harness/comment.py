@@ -344,6 +344,54 @@ def _error_body_detail(status: int, body: str) -> str:
     return f"HTTP {status} with {size}"
 
 
+_NOT_WRITTEN = (
+    "so nothing was written. A renamed or transferred repository answers this way: check --repo"
+)
+
+
+def _one_line(text: object) -> str:
+    """The peer's *text* on one line and capped, as the ``HTTPException`` arm does.
+
+    The ``::error::`` annotation ends at the first newline.
+    """
+    line = " ".join(str(text).split())
+    return line[:200] + "..." if len(line) > 200 else line
+
+
+def _refuse_followed_redirect(method: str, url: str, req: request.Request, resp: Any) -> None:
+    """Raise ``RuntimeError`` if the write *req* was answered through a redirect (#492).
+
+    ``urllib`` follows a 301, 302 or 303 on a POST by sending a GET with no
+    body to the new location. For the comment-creating POST that GET lists
+    the comments under a 200, so a POST to a renamed repository was reported
+    as "upserted ... id=0" with nothing written. It refuses a 307 or 308 on a
+    POST and any redirect on a PATCH itself, as an ``HTTPError``.
+
+    Checked after the fact because ``request.urlopen`` is the one place every
+    request goes through and the tests stand in for it there; a second opener
+    for writes would go around them. The response's URL is where it finally
+    came from. The redirect handler also leaves the locations it followed on
+    the request, which covers a redirect back to the same URL.
+    """
+    final = getattr(resp, "url", None) or url
+    if final == url and not getattr(req, "redirect_dict", None):
+        return
+    raise RuntimeError(
+        f"GitHub API {method} {url} -> redirected to {_one_line(final)}: the request was "
+        "re-sent there as a GET without its body (urllib does this for a 301, 302 or 303), "
+        f"{_NOT_WRITTEN}"
+    )
+
+
+def _redirect_detail(e: error.HTTPError) -> str | None:
+    """What to say about a redirect that was not followed, or ``None`` for other statuses."""
+    if e.code not in (301, 302, 303, 307, 308):
+        return None
+    location = _one_line((e.headers.get("Location") if e.headers else None) or "")
+    where = f"a redirect to {location}" if location else "a redirect with no Location"
+    return f"{where}, which was not followed, {_NOT_WRITTEN}"
+
+
 def _do_request(
     method: str, url: str, token: str, body: dict[str, Any] | None = None
 ) -> dict[str, Any] | list[Any]:
@@ -353,6 +401,10 @@ def _do_request(
         if data is not None:
             req.add_header("Content-Type", "application/json; charset=utf-8")
         with request.urlopen(req, timeout=30) as resp:
+            # A redirected write is refused, not read as its own reply (#492).
+            # The listing GET is followed with the method it was sent with.
+            if method != "GET":
+                _refuse_followed_redirect(method, url, req, resp)
             raw = resp.read().decode("utf-8")
             return loads_json(raw) if raw else {}
     except error.HTTPError as e:
@@ -360,9 +412,12 @@ def _do_request(
             err_body = e.read().decode("utf-8")
         except Exception:
             err_body = ""
-        raise RuntimeError(
-            f"GitHub API {method} {url} -> {e.code}: {_error_body_detail(e.code, err_body)}"
-        ) from e
+        # A redirect urllib did not follow (a 307 or 308 on the POST, any on
+        # the PATCH) names its Location, so the operator can correct `--repo`.
+        detail = (_redirect_detail(e) if method != "GET" else None) or _error_body_detail(
+            e.code, err_body
+        )
+        raise RuntimeError(f"GitHub API {method} {url} -> {e.code}: {detail}") from e
     # The rest of what talking to GitHub can raise, onto the same RuntimeError
     # the CLI translates to exit 2 (#303). Only HTTPError was caught, so a
     # refused connection, a timeout or a proxy's HTML page under a 200 escaped

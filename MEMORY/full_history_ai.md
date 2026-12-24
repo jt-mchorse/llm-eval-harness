@@ -5167,3 +5167,27 @@ context_for_next_session:
   - "WHEN_A_STREAM_FIX_LANDS_IN_cli_main_GREP_FOR_EVERY_OTHER_if___name___main_AND_raise_SystemExit_main"
 followups: []
 ---
+
+---
+session: 2026-12-24T08:43Z
+issue: 492
+branch: session/2026-12-24-0825-issue-492
+focus: A_301_302_OR_303_ON_THE_COMMENT_CREATING_POST_WAS_FOLLOWED_BY_URLLIB_AS_A_BODY_LESS_GET_AND_REPORTED_AS_UPSERTED_ID_0_AT_EXIT_0_NOW_A_WRITE_WHOSE_REPLY_CAME_THROUGH_A_REDIRECT_IS_THE_RuntimeError_AT_EXIT_2
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 26
+  suite: "4070 passed, 28 skipped on py3.11.14 and py3.12.12 (with --cov), venvs from pip install -e .[dev], and again on 3.11 after the commit; ruff check + format + mypy clean"
+decisions_made: []
+measured: "origin/main 26745ca, macOS py3.11.14, loopback server answering the old repo path with the code and a Location: upsert returned 0 with 0 comments stored for POST 301, 302 and 303; POST 307 and 308 and PATCH with all five codes raised RuntimeError 'HTTP <code> with an empty body'. After: all ten write rows raise RuntimeError naming the new location, 0 stored; the GET listing returns the id through all five codes before and after. CLI with a 301: exit 0 and 'upserted sticky comment id=0' before, exit 2 and one ::error:: line after. Revert probe (comment.py from origin/main, tests kept, pycache cleared, py3.11): 19 red, 7 green controls. PR #493."
+context_for_next_session:
+  - "comment__refuse_followed_redirect_RUNS_FOR_POST_AND_PATCH_INSIDE__do_request_AFTER_urlopen_RETURNS_it_compares_the_reply_url_with_the_request_url_and_reads_req_redirect_dict_for_a_redirect_back_to_the_same_url"
+  - "THE_CHECK_IS_AFTER_THE_FACT_ON_PURPOSE_a_separate_no_redirect_opener_for_writes_went_3_red_in_test_comment_bad_repo_because_those_tests_replace_request_urlopen_and_the_POST_went_to_the_real_api_with_the_token_dummy_and_got_a_401"
+  - "FOR_A_301_302_OR_303_ON_THE_POST_URLLIB_STILL_SENDS_ONE_BODY_LESS_GET_TO_THE_NEW_LOCATION_BEFORE_THE_ERROR_it_writes_nothing"
+  - "URLLIB_ALREADY_REFUSED_A_307_OR_308_ON_A_POST_AND_ANY_REDIRECT_ON_A_PATCH_those_arms_only_gained_the_Location_in_the_message"
+  - "_written_id_IS_UNCHANGED_a_real_2xx_reply_to_the_POST_with_an_unreadable_id_still_returns_0_per_382"
+  - "REFUSED_RATHER_THAN_RE_SENT_re_sending_needs_a_same_host_rule_for_the_Authorization_header"
+  - "OBSERVED_NOT_FIXED_the_listing_GET_forwards_the_Authorization_header_to_a_different_host_on_a_redirect_measured_127_0_0_1_to_localhost_on_py3_11_and_py3_12"
+  - "NOT_VERIFIED_linux_locally_and_what_status_api_github_com_gives_a_POST_to_a_renamed_repository"
+followups: []
+---
