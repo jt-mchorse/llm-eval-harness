@@ -4306,3 +4306,18 @@ This entry was written by the #471 session on 2026-12-07, because the #469 sessi
 **Open questions / blockers:** none for this issue. Seen while measuring and not changed here: the listing GET forwards the Authorization header to a different host when it is redirected there. Linux was not run locally, and what status api.github.com gives a POST to a renamed repository was not tested.
 
 **Next session:** none queued for this. PR #493.
+
+## 2026-12-25 — Issue #494: the GitHub token followed a redirect to another host, and a redirected POST still sent one GET
+
+- `comment.py` used urllib's default redirect handling, which re-sends every header to wherever a `Location` points. The comment-listing GET therefore carried the Bearer token to another host or port, and a POST answered with a 301, 302 or 303 was re-sent as a GET with no body (and the token) before the check from #493 could refuse it. The CLI always starts at `api.github.com`, whose own redirects stay on that host, so this was hardening for a proxy or a library caller passing `api_base`.
+- The test suite got a guard first, before `comment.py` was touched: an autouse fixture that fails any test which connects to a non-loopback address or looks up a host name other than `localhost`. An earlier attempt at #493 had sent six real POSTs to api.github.com from the suite when a new opener went around the tests' replacement of `request.urlopen`. With the guard alone the existing suite was green (4100 passed, 28 skipped on Python 3.11).
+- Requests now go through an opener whose redirect handler follows a redirect only for a GET to the same scheme, host and port. Any other redirect is the existing `RuntimeError` naming the status and the `Location`, and nothing is sent to the new location. A `Location` with a user-info part, or with a scheme other than http or https, counts as another origin.
+- `request.urlopen` cannot be given a redirect handler. So that the existing tests keep working, `comment._open` uses its own opener only while `request.urlopen` is still the standard-library function; a replaced `request.urlopen` receives every request as before. This is production code that exists for the tests, and the PR says so.
+- Seven assertions from #493 that described the stray GET were updated (the POST 301/302/303 rows, the CLI rows for the same codes, and the redirect-back-to-itself case); the PR lists them.
+- 142 new tests: 29 for the guard and 113 for the redirect rule, against two loopback servers. With `comment.py` reverted, 66 of the 168 tests in the affected files fail and 102 pass (the guard tests and marked controls). The suite is 4214 passed, 28 skipped on Python 3.11 and 3.12.
+
+**Why this work, this session:** resumed from a run that was cut off on 2026-12-24 after posting the plan and drafting the guard. The draft guard was kept with one change: it requested the `monkeypatch` fixture, which changed teardown order and broke an unrelated test's umask fixture, so it now patches and restores by hand.
+
+**Open questions / blockers:** none for this issue. Linux was not run locally. Seen and not changed: on Python 3.14, `test_the_two_output_sizes_straddle_pythons_stream_buffer` fails on `origin/main` as well, because that interpreter's default stream buffer is 131072 bytes.
+
+**Next session:** none queued for this. PR #495.
