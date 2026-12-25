@@ -10,10 +10,10 @@ under a 200, `_written_id` fell back to 0, and `eval-harness comment` printed
     PATCH -> any of five   RuntimeError, without the Location
     GET   -> any of five   followed as a GET (unchanged)
 
-`urllib` still sends that body-less GET for the first row: the write goes
-through `request.urlopen` like every other request, and the redirect is
-refused once the reply shows it was followed. The other write rows are
-`urllib`'s own refusals, which now name the Location.
+After #492 the first row was an error, but `urllib` had still sent the
+body-less GET by the time the redirect was noticed. Since #494 no redirect on
+a write is followed in any form: every write row is the same error, naming the
+status and the Location, and the old path receives the write and nothing else.
 
 Driven through a real loopback server that answers the old repository path
 with a redirect to `/repositories/42/...`, as GitHub does for a renamed
@@ -39,7 +39,6 @@ BODY = f"{STICKY_MARKER}\nreport"
 OLD = "/repos/old-owner/old-name/"
 NEW = "/repositories/42/"
 CODES = [301, 302, 303, 307, 308]
-FOLLOWED_AS_GET = (301, 302, 303)  # what urllib does with these on a POST
 
 
 class _Server:
@@ -128,10 +127,6 @@ def serve() -> Iterator[Callable[..., _Server]]:
 def _expected(server: _Server, method: str, code: int, path: str) -> str:
     """The start of the error for *method* to the old *path* answered with *code*."""
     head = f"GitHub API {method} {server.base}{OLD}{path} -> "
-    if method == "POST" and code in FOLLOWED_AS_GET:
-        return (
-            f"{head}redirected to {server.base}{NEW}{path}: the request was re-sent there as a GET"
-        )
     return f"{head}{code}: a redirect to {server.base}{NEW}{path}, which was not followed, "
 
 
@@ -152,13 +147,12 @@ def test_a_redirected_post_is_an_error_naming_the_status_and_location(
     assert message.startswith(_expected(server, "POST", code, "issues/7/comments"))
     assert "nothing was written" in message
     assert "--repo" in message
-    # The POST reached the old path with its body. All that can follow it is
-    # the GET urllib sends on, which has no body and writes nothing.
-    post = server.requests[-2] if code in FOLLOWED_AS_GET else server.requests[-1]
+    # The POST reached the old path with its body, and nothing was sent after
+    # it: not the body-less GET urllib sends on for a 301, 302 or 303 (#494).
+    post = server.requests[-1]
     assert post[:2] == ("POST", f"{OLD}issues/7/comments")
     assert post[2] > 0
-    followed = [("GET", f"{NEW}issues/7/comments", 0)] if code in FOLLOWED_AS_GET else []
-    assert server.after("POST") == followed
+    assert server.after("POST") == []
     assert server.comments == []
 
 
@@ -202,13 +196,12 @@ def test_writes_that_are_not_redirected_still_report_their_id(
 
 
 def test_a_post_redirected_back_to_its_own_url_is_refused(serve: Callable[..., _Server]) -> None:
-    # The reply then comes from the URL the POST was sent to, so the URL alone
-    # does not show the redirect. Only the POST is redirected here; the GET
-    # urllib sends on is answered with the comment list.
+    # Only the POST is redirected here. urllib would send a GET on to the same
+    # URL and be answered with the comment list; nothing is sent on now.
     server = serve(302, location="{base}{same}", redirected=("POST",))
-    with pytest.raises(RuntimeError, match="re-sent there as a GET without its body"):
+    with pytest.raises(RuntimeError, match=r"-> 302: a redirect to \S+, which was not followed"):
         _upsert(server)
-    assert [r[0] for r in server.requests] == ["GET", "POST", "GET"]
+    assert [r[0] for r in server.requests] == ["GET", "POST"]
     assert server.comments == []
 
 
@@ -226,7 +219,7 @@ def test_a_long_location_is_capped_on_one_line(code: int, serve: Callable[..., _
     message = str(excinfo.value)
     assert "\n" not in message
     assert "\r" not in message
-    assert "q" * 100 + "...: the request" in message or "q" * 100 + "..., which" in message
+    assert "q" * 100 + "..., which was not followed" in message
     assert "q" * 300 not in message
 
 

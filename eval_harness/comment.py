@@ -25,7 +25,7 @@ import os
 import re
 from typing import Any
 from urllib import error, request
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urljoin, urlsplit
 
 from eval_harness.comparison import (
     render_configured,
@@ -358,20 +358,82 @@ def _one_line(text: object) -> str:
     return line[:200] + "..." if len(line) > 200 else line
 
 
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
+def _origin(url: str) -> tuple[str, str, int] | None:
+    """The (scheme, host, port) *url* is sent to, or ``None`` if that cannot be said.
+
+    ``None`` is never equal to another origin, so a URL with a user-info part
+    (``http://api.github.com@other.example/``), a port that is not a number,
+    or a scheme other than http(s) is always "somewhere else".
+    """
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return None
+    scheme = parts.scheme.lower()
+    if scheme not in _DEFAULT_PORTS or not parts.hostname or "@" in parts.netloc:
+        return None
+    return scheme, parts.hostname.lower(), port if port is not None else _DEFAULT_PORTS[scheme]
+
+
+def _same_origin(url: str, other: str) -> bool:
+    origin = _origin(url)
+    return origin is not None and origin == _origin(other)
+
+
+class _RedirectPolicy(request.HTTPRedirectHandler):
+    """Follow a redirect only for a GET, and only to the origin it was sent to (#494).
+
+    ``urllib`` re-sends every header to wherever a ``Location`` points, the
+    ``Authorization`` header included, and follows a 301, 302 or 303 on a POST
+    by sending a GET with no body. Here a redirect to another scheme, host or
+    port, and any redirect on a write, is the ``HTTPError`` for that status
+    and nothing is sent to the new location; ``_do_request`` reports it.
+    """
+
+    def redirect_request(
+        self, req: request.Request, fp: Any, code: int, msg: str, headers: Any, newurl: str
+    ) -> request.Request | None:
+        if req.get_method() == "GET" and _same_origin(req.full_url, newurl):
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+        raise error.HTTPError(req.full_url, code, msg, headers, fp)
+
+
+_STDLIB_URLOPEN = request.urlopen
+_opener = request.build_opener(_RedirectPolicy)
+
+
+def _open(req: request.Request, timeout: float) -> Any:
+    """Send *req* with ``_RedirectPolicy`` in place of urllib's redirect handling.
+
+    ``request.urlopen`` has no way to take a redirect handler, so the real one
+    is not called. A ``request.urlopen`` that has been replaced still receives
+    every request: that name is where the tests stand in for the network, and
+    going around it is how an earlier attempt sent requests to api.github.com
+    from the test suite (#494).
+    """
+    if request.urlopen is not _STDLIB_URLOPEN:
+        return request.urlopen(req, timeout=timeout)
+    return _opener.open(req, timeout=timeout)
+
+
 def _refuse_followed_redirect(method: str, url: str, req: request.Request, resp: Any) -> None:
     """Raise ``RuntimeError`` if the write *req* was answered through a redirect (#492).
 
     ``urllib`` follows a 301, 302 or 303 on a POST by sending a GET with no
     body to the new location. For the comment-creating POST that GET lists
     the comments under a 200, so a POST to a renamed repository was reported
-    as "upserted ... id=0" with nothing written. It refuses a 307 or 308 on a
-    POST and any redirect on a PATCH itself, as an ``HTTPError``.
+    as "upserted ... id=0" with nothing written.
 
-    Checked after the fact because ``request.urlopen`` is the one place every
-    request goes through and the tests stand in for it there; a second opener
-    for writes would go around them. The response's URL is where it finally
-    came from. The redirect handler also leaves the locations it followed on
-    the request, which covers a redirect back to the same URL.
+    ``_RedirectPolicy`` now refuses the redirect before anything is re-sent
+    (#494), so this does not fire for a request ``_open`` sends itself. It
+    stays for a replaced ``request.urlopen`` that follows redirects as urllib
+    does. The response's URL is where it finally came from. The redirect
+    handler also leaves the locations it followed on the request, which
+    covers a redirect back to the same URL.
     """
     final = getattr(resp, "url", None) or url
     if final == url and not getattr(req, "redirect_dict", None):
@@ -383,11 +445,26 @@ def _refuse_followed_redirect(method: str, url: str, req: request.Request, resp:
     )
 
 
-def _redirect_detail(e: error.HTTPError) -> str | None:
-    """What to say about a redirect that was not followed, or ``None`` for other statuses."""
+def _redirect_detail(method: str, url: str, e: error.HTTPError) -> str | None:
+    """What to say about a redirect that was not followed, or ``None`` to describe the body.
+
+    A write is never followed. The listing GET is followed within its origin,
+    so for a GET this speaks only of a ``Location`` on another origin; a
+    same-origin redirect that still ended here (a loop, or no ``Location``)
+    is described by its body like any other status.
+    """
     if e.code not in (301, 302, 303, 307, 308):
         return None
-    location = _one_line((e.headers.get("Location") if e.headers else None) or "")
+    raw = (e.headers.get("Location") if e.headers else None) or ""
+    location = _one_line(raw)
+    if method == "GET":
+        sent_to = e.filename or url  # the hop that was answered with the redirect
+        if not raw or _same_origin(sent_to, urljoin(sent_to, raw)):
+            return None
+        return (
+            f"a redirect to {location}, which was not followed: it is a different scheme, "
+            "host or port from the one the request was sent to, and the request carries the token"
+        )
     where = f"a redirect to {location}" if location else "a redirect with no Location"
     return f"{where}, which was not followed, {_NOT_WRITTEN}"
 
@@ -400,9 +477,9 @@ def _do_request(
         req = request.Request(url, data=data, method=method, headers=_auth_headers(token))
         if data is not None:
             req.add_header("Content-Type", "application/json; charset=utf-8")
-        with request.urlopen(req, timeout=30) as resp:
+        with _open(req, timeout=30) as resp:
             # A redirected write is refused, not read as its own reply (#492).
-            # The listing GET is followed with the method it was sent with.
+            # The listing GET is followed only within its own origin (#494).
             if method != "GET":
                 _refuse_followed_redirect(method, url, req, resp)
             raw = resp.read().decode("utf-8")
@@ -412,11 +489,10 @@ def _do_request(
             err_body = e.read().decode("utf-8")
         except Exception:
             err_body = ""
-        # A redirect urllib did not follow (a 307 or 308 on the POST, any on
-        # the PATCH) names its Location, so the operator can correct `--repo`.
-        detail = (_redirect_detail(e) if method != "GET" else None) or _error_body_detail(
-            e.code, err_body
-        )
+        # A redirect that was not followed (any on a write, one to another
+        # origin on the listing) names its Location, so the operator can
+        # correct `--repo` or the API host.
+        detail = _redirect_detail(method, url, e) or _error_body_detail(e.code, err_body)
         raise RuntimeError(f"GitHub API {method} {url} -> {e.code}: {detail}") from e
     # The rest of what talking to GitHub can raise, onto the same RuntimeError
     # the CLI translates to exit 2 (#303). Only HTTPError was caught, so a

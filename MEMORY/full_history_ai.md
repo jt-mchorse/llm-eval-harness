@@ -5191,3 +5191,28 @@ context_for_next_session:
   - "NOT_VERIFIED_linux_locally_and_what_status_api_github_com_gives_a_POST_to_a_renamed_repository"
 followups: []
 ---
+
+---
+session: 2026-12-25T08:39Z
+issue: 494
+branch: session/2026-12-24-0851-issue-494
+focus: THE_LISTING_GET_CARRIED_THE_BEARER_TOKEN_TO_ANOTHER_ORIGIN_ON_A_REDIRECT_AND_A_301_302_303_POST_STILL_SENT_ONE_BODY_LESS_GET_NOW_A_REDIRECT_IS_FOLLOWED_ONLY_FOR_A_GET_TO_THE_SAME_SCHEME_HOST_AND_PORT_AND_THE_SUITE_HAS_AN_AUTOUSE_NO_OUTBOUND_NETWORK_GUARD
+phase: shipped
+delta:
+  files_changed: 6
+  tests_added: 142
+  suite: "4214 passed, 28 skipped on py3.11 and py3.12 (with --cov), venvs from pip install -e .[dev], and again on 3.11 after the commit; ruff check + format + mypy clean"
+decisions_made: []
+measured: "origin/main 32fa2d0, macOS py3.11, two loopback servers (A redirects, B is the other origin), _do_request with 5 codes x 3 targets: before, GET to another port or host name was followed and B received a GET with the token in 10 of 10 rows, and a POST 301/302/303 sent a body-less GET with the token to the target in 9 of 9 rows; after, 0 requests sent on in those 19 rows, each an error naming the status. GET to the same origin is followed before and after. Guard alone with comment.py unchanged: 4100 passed, 28 skipped (origin/main 4070). Revert probe (comment.py from origin/main, tests kept, pycache cleared, 168 tests in the two redirect files plus the guard file): 66 failed, 8 errors, 102 passed; the 102 are the 29 guard tests and marked controls. Incident-shape probe (seam removed from _open): test_comment_bad_repo.py 3 failed, 3 errors, 24 passed, each a refused lookup of api.github.com. Linux not run locally. PR #495."
+context_for_next_session:
+  - "comment__open_USES_A_PRIVATE_OPENER_WITH__RedirectPolicy_ONLY_WHEN_request_urlopen_IS_STILL_THE_STDLIB_FUNCTION_a_replaced_request_urlopen_receives_every_request_this_is_a_test_seam_in_production_code_and_is_said_so_in_the_PR"
+  - "_RedirectPolicy_redirect_request_FOLLOWS_ONLY_A_GET_WHOSE_NEW_URL_HAS_THE_SAME__origin_everything_else_is_the_HTTPError_for_that_status"
+  - "_origin_RETURNS_None_FOR_A_USER_INFO_PART_A_NON_NUMERIC_PORT_OR_A_NON_HTTP_SCHEME_and_None_never_equals_an_origin"
+  - "_refuse_followed_redirect_FROM_493_IS_KEPT_ONLY_FOR_A_REPLACED_urlopen_THAT_FOLLOWS_REDIRECTS"
+  - "tests__network_guard_PATCHES_socket_connect_connect_ex_AND_getaddrinfo_BY_HAND_NOT_WITH_THE_monkeypatch_FIXTURE_an_autouse_fixture_requesting_monkeypatch_reorders_teardown_and_broke_the_umask_fixture_in_test_atomic_write_mode"
+  - "THE_GUARD_DOES_NOT_COVER_CHILD_PROCESSES_OR_sendto_ON_AN_UNCONNECTED_DATAGRAM_SOCKET"
+  - "A_LOOPBACK_HTTPServer_IN_A_TEST_NEEDS_serve_forever_poll_interval_0_01_OR_shutdown_COSTS_HALF_A_SECOND_PER_SERVER"
+  - "SEEN_NOT_FIXED_on_py3_14_test_the_two_output_sizes_straddle_pythons_stream_buffer_fails_on_origin_main_too_because_io_DEFAULT_BUFFER_SIZE_is_131072_there"
+  - "NOT_VERIFIED_linux_locally_and_https_to_a_real_host"
+followups: []
+---
